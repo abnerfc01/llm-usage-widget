@@ -29,36 +29,6 @@ class ConfiguradorTest(unittest.TestCase):
         with self.assertRaises(ValueError): remover(c,'nao_existe')
 
 
-class AntigravityMultiContaTest(unittest.TestCase):
-    def test_adicionar_antigravity_gera_ids_sequenciais(self):
-        from scripts.configurar_provedores import adicionar_antigravity
-        with tempfile.TemporaryDirectory() as d:
-            c=carregar(Path(d)/'ausente')
-            a=adicionar_antigravity(c,'Antigravity — Trabalho',wincred_target='gemini:antigravity-trabalho')
-            b=adicionar_antigravity(c,'Antigravity — Pessoal',credentials_path=str(Path(d)/'cred.json'))
-            self.assertEqual((a['id'],b['id']),('antigravity_2','antigravity_3'))
-            self.assertEqual(a['plugin'],'antigravity'); self.assertEqual(a['kind'],'quota')
-            self.assertTrue(a['enabled'] and a['visible'])
-            self.assertEqual(a['wincred_target'],'gemini:antigravity-trabalho'); self.assertNotIn('credentials_path',a)
-            self.assertIn('credentials_path',b); self.assertNotIn('wincred_target',b)
-            self.assertEqual(b['order'],a['order']+10)
-            p=Path(d)/'config.json'; salvar(p,c); self.assertEqual(len(carregar(p)['providers']),len(c['providers']))
-    def test_adicionar_antigravity_pula_id_usado_e_valida(self):
-        from scripts.configurar_provedores import adicionar_antigravity
-        c=carregar(Path('/nao/existe'))
-        c['providers'].append({'id':'antigravity_2','plugin':'antigravity','order':5})
-        self.assertEqual(adicionar_antigravity(c,'X',wincred_target='alvo')['id'],'antigravity_3')
-        for kw in ({'wincred_target':'a/b'},{'wincred_target':'x'*129},{},{'wincred_target':'a','credentials_path':'b'}):
-            with self.assertRaises(ValueError): adicionar_antigravity(c,'Y',**kw)
-        with self.assertRaises(ValueError): adicionar_antigravity(c,'  ',wincred_target='a')
-    def test_definir_fonte_antigravity(self):
-        from scripts.configurar_provedores import adicionar_antigravity, definir_fonte_antigravity
-        c=carregar(Path('/nao/existe')); a=adicionar_antigravity(c,'X',wincred_target='alvo')
-        definir_fonte_antigravity(a,credentials_path='C:/x.json'); self.assertNotIn('wincred_target',a); self.assertEqual(a['credentials_path'],'C:/x.json')
-        definir_fonte_antigravity(a); self.assertNotIn('credentials_path',a)
-        with self.assertRaises(ValueError): definir_fonte_antigravity(next(p for p in c['providers'] if p['id']=='codex'),wincred_target='a')
-
-
 class MenuVisivelTest(unittest.TestCase):
     def _rodar(self, entradas, caminho):
         import io, contextlib
@@ -70,21 +40,20 @@ class MenuVisivelTest(unittest.TestCase):
             rc = m.main()
         return rc, buf.getvalue()
 
-    def test_adicionar_antigravity_pelo_menu(self):
+    def test_menu_principal_sem_buracos_e_sem_fluxo_antigo(self):
         with tempfile.TemporaryDirectory() as d:
-            cfg = Path(d) / 'config.json'; cred = Path(d) / 'cred.json'
-            rc, saida = self._rodar(['4', 'Antigravity Trabalho', '2', str(cred), '0'], cfg)
-            self.assertEqual(rc, 0)
-            self.assertIn('4. Adicionar conta Antigravity', saida)
-            self.assertIn('antigravity_2', saida); self.assertIn('expira', saida)
-            conta = next(x for x in carregar(cfg)['providers'] if x['id'] == 'antigravity_2')
-            self.assertEqual(conta['credentials_path'], str(cred))
+            _, saida = self._rodar(['0'], Path(d) / 'config.json')
+            for n in range(5): self.assertRegex(saida, rf'(?m)^{n}\. ')
+            self.assertNotRegex(saida, r'(?m)^5\. ')
+            self.assertIn('4. Adicionar conta Antigravity via agm', saida)
+            self.assertNotIn('Credential Manager', saida)
 
-    def test_submenu_lista_opcao_9(self):
+    def test_submenu_lista_opcao_9_agm_e_nao_10(self):
         with tempfile.TemporaryDirectory() as d:
-            cfg = Path(d) / 'config.json'
-            _, saida = self._rodar(['2', '1', '0', '0'], cfg)
-            self.assertIn('9. Fonte de credencial Antigravity', saida)
+            _, saida = self._rodar(['2', '1', '0', '0'], Path(d) / 'config.json')
+            self.assertRegex(saida, r'(?m)^9\. Conta/caminho do agm')
+            self.assertNotRegex(saida, r'(?m)^10\. ')
+            self.assertNotIn('Fonte de credencial Antigravity', saida)
 
     def test_toda_opcao_tratada_no_main_aparece_no_menu(self):
         import re, inspect
@@ -128,7 +97,7 @@ class AntigravityAgmTest(unittest.TestCase):
         definir_agm(a,agm_path=''); self.assertNotIn('agm_path',a)
         with self.assertRaises(ValueError): definir_agm(a,agm_account='-rf')
         with self.assertRaises(ValueError): definir_agm(next(p for p in c['providers'] if p['id']=='codex'),agm_account='a')
-    def test_menu_opcao_5_e_submenu_10(self):
+    def test_menu_opcao_4_e_submenu_9(self):
         import io, contextlib
         from unittest import mock
         from scripts import configurar_provedores as m
@@ -136,11 +105,11 @@ class AntigravityAgmTest(unittest.TestCase):
             cfg=Path(d)/'config.json'; buf=io.StringIO()
             from scripts.configurar_provedores import adicionar_antigravity_agm
             c0=carregar(cfg); adicionar_antigravity_agm(c0,'Antigravity Trabalho','trab@exemplo.com'); salvar(cfg,c0)
-            entradas=['5','','2','6','10','novo@exemplo.com','','0','0']
+            entradas=['4','','2','6','9','novo@exemplo.com','','0','0']
             with mock.patch.object(m,'default_config_path',return_value=cfg), mock.patch.object(m,'localizar_agm',return_value=Path(d)/'sem'/'agm.exe'), mock.patch('builtins.input',side_effect=entradas), contextlib.redirect_stdout(buf):
                 rc=m.main()
             s=buf.getvalue(); self.assertEqual(rc,0)
-            self.assertIn('5. Adicionar conta Antigravity via agm',s); self.assertIn('10. Conta/caminho do agm',s)
+            self.assertIn('4. Adicionar conta Antigravity via agm',s); self.assertIn('9. Conta/caminho do agm',s)
             self.assertIn('docs/agm-integracao.md',s); self.assertIn('Antivírus e SmartScreen',s); self.assertIn('antigravity_2',s)
             conta=next(x for x in carregar(cfg)['providers'] if x['id']=='antigravity_2')
             self.assertEqual((conta['plugin'],conta['agm_account']),('antigravity_agm','novo@exemplo.com'))

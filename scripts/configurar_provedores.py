@@ -26,7 +26,7 @@ def salvar(path, config):
 def alterar(config, identificador, **opcoes):
     conta = next((p for p in config['providers'] if p['id'] == identificador), None)
     if conta is None: raise ValueError('Conta não encontrada')
-    permitidos = {'display_name', 'enabled', 'visible', 'order', 'collection_interval_seconds', 'credentials_path', 'wincred_target', 'budget'}
+    permitidos = {'display_name', 'enabled', 'visible', 'order', 'collection_interval_seconds', 'credentials_path', 'budget'}
     if not set(opcoes) <= permitidos: raise ValueError('Opção desconhecida')
     conta.update(opcoes)
 
@@ -50,40 +50,6 @@ def remover(config, identificador):
     antes = len(config['providers'])
     config['providers'] = [p for p in config['providers'] if p['id'] != identificador]
     if len(config['providers']) == antes: raise ValueError('Conta não encontrada')
-
-
-_ALVO_WINCRED_RE = re.compile(r'[A-Za-z0-9:_.\- ]{1,128}')
-
-
-def adicionar_antigravity(config, nome, wincred_target=None, credentials_path=None):
-    """Adiciona outra conta Antigravity (id automático antigravity_N). Só caminhos/alvos, nunca tokens."""
-    nome = (nome or '').strip()
-    if not nome: raise ValueError('Nome não pode ficar vazio.')
-    alvo = (wincred_target or '').strip() or None
-    caminho = (credentials_path or '').strip() or None
-    if bool(alvo) == bool(caminho): raise ValueError('Informe exatamente uma fonte: alvo do Credential Manager ou caminho de arquivo.')
-    if alvo and not _ALVO_WINCRED_RE.fullmatch(alvo): raise ValueError('Alvo inválido: use até 128 caracteres entre letras, números, : _ . - e espaço.')
-    usados = {p['id'] for p in config['providers']}
-    n = 2
-    while f'antigravity_{n}' in usados: n += 1
-    ordem = max((int(p.get('order', 0)) for p in config['providers']), default=0) + 10
-    conta = {'id': f'antigravity_{n}', 'plugin': 'antigravity', 'display_name': nome, 'kind': 'quota', 'enabled': True, 'visible': True, 'order': ordem, 'collection_interval_seconds': 600, 'credential_ref': f'antigravity_{n}_default'}
-    if alvo: conta['wincred_target'] = alvo
-    else: conta['credentials_path'] = caminho
-    config['providers'].append(conta)
-    return conta
-
-
-def definir_fonte_antigravity(conta, wincred_target=None, credentials_path=None):
-    """Troca a fonte de credencial de uma conta Antigravity (ambos vazios = alvo padrão)."""
-    if conta.get('plugin') != 'antigravity': raise ValueError('Esta opção é para contas Antigravity.')
-    alvo = (wincred_target or '').strip() or None
-    caminho = (credentials_path or '').strip() or None
-    if alvo and caminho: raise ValueError('Informe apenas uma fonte.')
-    if alvo and not _ALVO_WINCRED_RE.fullmatch(alvo): raise ValueError('Alvo inválido: use até 128 caracteres entre letras, números, : _ . - e espaço.')
-    conta.pop('wincred_target', None); conta.pop('credentials_path', None)
-    if alvo: conta['wincred_target'] = alvo
-    if caminho: conta['credentials_path'] = caminho
 
 
 def adicionar_antigravity_agm(config, nome, conta, agm_path=None):
@@ -144,12 +110,9 @@ def modelo_plugin(identificador):
     return path
 
 
-MENU_PRINCIPAL = '\n1. Listar contas\n2. Configurar conta\n3. Adicionar conta\n4. Adicionar conta Antigravity\n5. Adicionar conta Antigravity via agm\n0. Sair'
-MENU_CONTA = '\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n9. Fonte de credencial Antigravity (alvo ou arquivo)\n10. Conta/caminho do agm (Antigravity via agm)\n0. Cancelar'
+MENU_PRINCIPAL = '\n1. Listar contas\n2. Configurar conta\n3. Adicionar conta\n4. Adicionar conta Antigravity via agm\n0. Sair'
+MENU_CONTA = '\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n9. Conta/caminho do agm (Antigravity via agm)\n0. Cancelar'
 AVISO_AGM = 'Ferramenta de terceiros (agm), risco aceito; guia: docs/agm-integracao.md. Requer `agm login` da conta (pode ser feito aqui).'
-AVISO_ANTIGRAVITY = ('Atenção: o app Antigravity guarda uma conta logada por vez. Um token copiado para outro alvo/arquivo '
-    'expira em ~1 h e o coletor não o renova; depois disso a conta mostra auth_expired até você atualizar a fonte. '
-    'Veja docs/multi-conta-antigravity.md.')
 
 
 MENU_AGM = '\n1. Fazer login de uma NOVA conta agora (abre o navegador)\n2. Usar conta que já está logada no agm\n3. Digitar e-mail/alias manualmente\n0. Cancelar'
@@ -273,7 +236,7 @@ def escolher_conta_agm(config, contas):
 
 
 def fluxo_agm(config, path):
-    """Opção 5 do menu: fluxo guiado para adicionar conta Antigravity via agm."""
+    """Opção 4 do menu: fluxo guiado para adicionar conta Antigravity via agm."""
     print(AVISO_AGM)
     agm = localizar_agm()
     if not agm.is_file():
@@ -360,15 +323,6 @@ def main():
                     remover(config,p['id']); salvar(path,config)
                     print('Conta removida. Ela deixa de coletar e de aparecer na tela na próxima coleta.'); continue
                 elif a=='9':
-                    if p.get('plugin')!='antigravity': raise ValueError('Esta opção é para contas Antigravity.')
-                    print('1 = alvo do Windows Credential Manager; 2 = arquivo JSON; Enter = padrão (gemini:antigravity)')
-                    f=input('Fonte: ').strip()
-                    if f=='1': definir_fonte_antigravity(p,wincred_target=input('Alvo (ex.: gemini:antigravity-trabalho): '))
-                    elif f=='2': definir_fonte_antigravity(p,credentials_path=input('Caminho do arquivo JSON: '))
-                    elif f=='': definir_fonte_antigravity(p)
-                    else: raise ValueError('Opção inválida.')
-                    print('Informe apenas alvo ou caminho, nunca o token.')
-                elif a=='10':
                     if p.get('plugin')!='antigravity_agm': raise ValueError('Esta opção é para contas Antigravity via agm.')
                     c=input(f"E-mail/alias da conta no agm [{p.get('agm_account','')}] (Enter mantém): ")
                     cam=input('Caminho do agm.exe (Enter mantém; "-" volta ao padrão): ').strip()
@@ -387,13 +341,7 @@ def main():
                 salvar(path,config)
                 print('Conta criada DESATIVADA. Ela ainda não coleta dados: é necessário implementar e validar o plugin do serviço.')
                 if tipo=='2': print('O plugin monetário genérico é um modelo, ainda sem consulta ao provedor.')
-            elif escolha=='4':
-                nome=input('Nome exibido (ex.: Antigravity — Trabalho): ').strip(); f=input('Fonte da credencial: 1 = outro alvo do Windows Credential Manager, 2 = arquivo JSON com token: ').strip()
-                if f=='1': c=adicionar_antigravity(config,nome,wincred_target=input('Alvo do Credential Manager: '))
-                elif f=='2': c=adicionar_antigravity(config,nome,credentials_path=input('Caminho do arquivo JSON: '))
-                else: raise ValueError('Escolha 1 ou 2.')
-                salvar(path,config); print(f"Conta criada: {c['id']}. Informe apenas alvo/caminho, nunca o token."); print(AVISO_ANTIGRAVITY)
-            elif escolha=='5': fluxo_agm(config,path)
+            elif escolha=='4': fluxo_agm(config,path)
             else: print('Opção inválida.')
         except (ValueError,OSError) as e: print('Não foi possível concluir:', e)
 

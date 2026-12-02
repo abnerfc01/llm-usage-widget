@@ -46,7 +46,7 @@ Cada linha mostra a **janela mais crítica** da conta (5H, SEMANA ou MÊS), com 
 |---|---|
 | 📊 **Cotas em tempo real** | Janela mais crítica de cada conta na linha (5 h, semana ou mês), com ritmo de consumo; todas as janelas e horários de reset na gaveta. |
 | 🧩 **Vários provedores num só widget** | Claude, Codex, Antigravity, OpenCode Go e Cursor lado a lado, na ordem que você escolher. |
-| 👥 **Múltiplas contas Antigravity** | Acompanhe mais de uma conta Antigravity ao mesmo tempo, cada uma com nome próprio, por credencial local ou pela ferramenta opcional `agm` (risco aceito pelo usuário). |
+| 👥 **Múltiplas contas Antigravity** | Acompanhe mais de uma conta Antigravity ao mesmo tempo, cada uma com nome próprio, pela ferramenta `agm` (única via suportada para contas adicionais; risco aceito pelo usuário). |
 | 🎛️ **Configuração por menu** | Ative, desative, oculte, reordene, renomeie, adicione e **remova** contas sem editar JSON. |
 | 🔒 **Somente leitura** | Nunca renova tokens, nunca gera uso pago e nunca grava segredos no disco ou no repositório. |
 | 🛡️ **Isolamento por provedor** | Cada coleta roda em processo separado com timeout; a falha de um serviço não derruba os outros. |
@@ -97,8 +97,7 @@ Dê dois cliques em **`Configurar-provedores.cmd`** (ou rode `py -3 scripts/conf
 | `1` Listar | Mostra contas, estado (ativa/desativada), visibilidade, ordem e intervalo. |
 | `2` Configurar conta | Ativar/desativar, mostrar/ocultar, intervalo, ordem, nome, credencial, orçamento e **remover**. |
 | `3` Adicionar conta | Cria uma conta nova (desativada até o plugin ser implementado). |
-| `4` Adicionar conta Antigravity | Cria `antigravity_2`, `antigravity_3`… já ativas, apontando para outra fonte de credencial (alvo do Windows ou arquivo). |
-| `5` Adicionar conta Antigravity via `agm` | Fluxo guiado: confere o `agm.exe`, faz o login da conta (abre o navegador), lista as contas já logadas e cria o provedor. Lê as cotas pelo comando somente leitura `agm json`. Veja o aviso de risco abaixo. |
+| `4` Adicionar conta Antigravity via `agm` | Fluxo guiado: confere o `agm.exe`, faz o login da conta (abre o navegador), lista as contas já logadas e cria o provedor. Lê as cotas pelo comando somente leitura `agm json`. Veja o aviso de risco abaixo. |
 
 - **Desativar** uma conta a esconde da tela e interrompe a coleta; **remover** apaga a entrada da configuração.
 - Passo a passo e limites do uso de várias contas Antigravity: **[docs/multi-conta-antigravity.md](docs/multi-conta-antigravity.md)**.

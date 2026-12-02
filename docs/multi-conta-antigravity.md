@@ -2,41 +2,23 @@
 
 O widget pode mostrar mais de uma conta Antigravity ao mesmo tempo. Cada conta é um provedor independente (`antigravity`, `antigravity_2`, `antigravity_3`…), com nome, cache e estado de erro próprios. Se uma falhar, as outras continuam normalmente.
 
-## Passo a passo
+## Via suportada: somente `agm`
 
-1. Execute `python scripts/configurar_provedores.py`.
-2. Escolha **4. Adicionar conta Antigravity**.
-3. Informe o nome exibido (ex.: `Antigravity — Trabalho`).
-4. Escolha a fonte da credencial:
-   - **1 = outro alvo do Windows Credential Manager** (ex.: `gemini:antigravity-trabalho`). Aceita até 128 caracteres entre letras, números, `: _ . -` e espaço.
-   - **2 = arquivo JSON** com o token (caminho do arquivo).
-5. A conta é criada como `antigravity_N` (próximo número livre), ativa e visível, com ordem = última + 10. A próxima coleta já a usa. O assistente imprime um aviso sobre os limites abaixo (uma conta logada por vez; token copiado expira em ~1 h).
+**A única via suportada para contas Antigravity adicionais é o `agm`** (seção "Caminho via `agm`" abaixo; passo a passo em [agm-integracao.md](agm-integracao.md)): `python scripts/configurar_provedores.py` → **4. Adicionar conta Antigravity via agm**; depois, **2. Configurar conta → 9. Conta/caminho do agm** altera conta/caminho.
 
-Para trocar a fonte depois: **2. Configurar conta → 9. Fonte de credencial Antigravity** (Enter = volta ao alvo padrão `gemini:antigravity`).
+A conta `antigravity` padrão continua sendo lida diretamente do item `gemini:antigravity` do Credential Manager (a conta logada no app), e o `credentials_path` pré-existente continua valendo para ela. Mas **não existe mais, no menu nem no coletor, a opção de adicionar contas por "alvo do Credential Manager" ou arquivo JSON** (removida: o token copiado expirava em ~1 h e o coletor não o renova, então a conta extra virava `auth_expired` na prática). Entradas antigas com `wincred_target` num `config.json` não quebram nada: a chave é ignorada e a conta passa a ler o alvo padrão — remova-as (menu **2 → 8**) ou migre para o agm.
 
-Também é possível editar `config.json` à mão:
-
-```json
-{"id": "antigravity_2", "plugin": "antigravity", "display_name": "Antigravity — Trabalho",
- "kind": "quota", "enabled": true, "visible": true, "order": 60,
- "collection_interval_seconds": 600, "wincred_target": "gemini:antigravity-trabalho"}
-```
-
-Prioridade da fonte: `credentials_path` > `wincred_target` > alvo padrão. Um `wincred_target` inválido gera erro seguro (`missing_credential`) sem ler nada.
-
-## Limites (leia com atenção)
+## Limites históricos (por que a via por alvo/arquivo foi removida)
 
 - **O widget só lê o token; nunca o renova.** O token de acesso do Antigravity dura cerca de 1 hora e só o aplicativo o renova. Se o app não estiver mantendo aquela credencial atualizada, a conta mostra `auth_expired`.
 - **O Antigravity guarda UMA conta logada por vez** no alvo padrão `gemini:antigravity` (o blob contém as chaves `token` com `access_token`, `refresh_token`, `token_type`, `expiry`, `expires_in`, além de `auth_method` e `id_token_email`). Ao entrar com outra conta, o alvo é sobrescrito.
 - Não encontramos, nesta máquina, nenhum recurso do app para manter duas contas simultâneas gravando em alvos diferentes. O app é um derivado do VS Code, então uma segunda instância com `--user-data-dir` próprio pode isolar o perfil, mas **não verificamos** que ela grave em outro alvo do Credential Manager (o nome `gemini:antigravity` parece fixo) — provavelmente sobrescreveria o mesmo alvo.
-- Caminhos realistas para uma 2ª conta: (a) outro usuário do Windows com o próprio Credential Manager (o widget teria de rodar nesse usuário); (b) você mesmo copiar, para um arquivo ou outro alvo, a credencial de uma conta logada — mas, sem renovação, ela expira em ~1 hora, servindo só como retrato pontual; (c) um script seu, fora deste projeto, que mantenha esse arquivo/alvo atualizado.
-- Se você só tem uma conta logada por vez, o recurso funciona tecnicamente, mas na prática mostrará uma conta com dados e as demais com erro de credencial/expirada.
+- Alternativas avaliadas e não adotadas: (a) outro usuário do Windows com o próprio Credential Manager (o widget teria de rodar nesse usuário); (b) copiar a credencial de uma conta logada para um arquivo ou outro alvo — sem renovação, expira em ~1 hora, servindo só como retrato pontual; (c) um script externo que mantenha esse arquivo/alvo atualizado.
 
 ## Segurança
 
-- O configurador pede e imprime apenas **alvos e caminhos**, nunca tokens.
-- Não copie tokens para pastas sincronizadas (nuvem, Git). Arquivos de credencial devem ficar fora do repositório; o `config.json` guarda só o caminho.
-- A assinatura de origem do cache é um hash que inclui o id da conta e a fonte (sem expor caminho nem segredo), então duas contas nunca reaproveitam dados uma da outra. Na primeira coleta após esta atualização o cache das contas existentes é refeito uma vez.
+- O configurador pede e imprime apenas **e-mail/alias e caminho do agm**, nunca tokens.
+- A assinatura de origem do cache é um hash que inclui o id da conta e a fonte (sem expor segredo), então duas contas nunca reaproveitam dados uma da outra. Na primeira coleta após esta atualização o cache das contas existentes é refeito uma vez.
 - O widget não usa client secrets nem faz refresh OAuth.
 
 ## Skin
@@ -47,11 +29,11 @@ A skin identifica as contas pelo `id`; nomes distintos e gavetas independentes f
 
 Após a auditoria somente leitura da ferramenta de terceiros `shyim/agm` (commit `064861a`, [auditoria-agm.md](auditoria-agm.md)), **o usuário decidiu, ciente dos riscos, usar o `agm` como fonte de cotas de várias contas Antigravity**. Riscos conhecidos (resumo): refresh tokens com escopo `cloud-platform` cifrados com chave `.mk` em texto puro ao lado; uso do client secret do próprio Antigravity e `User-Agent` falsificado (possível conflito com os termos do Google); ferramenta sem licença. Instalação, `agm login` e o comando `agm json` (compilado no projeto, somente leitura): veja [agm-integracao.md](agm-integracao.md).
 
-O coletor usa **apenas** `agm json --account <e-mail|alias>`; nunca `login`, `switch`, `import` ou `export`, nunca toca no Credential Manager `gemini:antigravity` nem no IDE. O `login` é feito por você, mas agora pode ser chamado **de dentro do menu** (opção 5 → 1), que também lista as contas do agm e cria o provedor sem digitar e-mail.
+O coletor usa **apenas** `agm json --account <e-mail|alias>`; nunca `login`, `switch`, `import` ou `export`, nunca toca no Credential Manager `gemini:antigravity` nem no IDE. O `login` é feito por você, mas agora pode ser chamado **de dentro do menu** (opção 4 → 1), que também lista as contas do agm e cria o provedor sem digitar e-mail.
 
-**Fluxo recomendado:** `python scripts\configurar_provedores.py` → **5. Adicionar conta Antigravity via agm** → (1) login de uma nova conta ou (2) usar conta já logada → escolher na lista → nome exibido. Se o `agm.exe` não existir (ou o antivírus o removeu), o menu explica e oferece compilar. Guia completo, antivírus e solução de problemas: [agm-integracao.md](agm-integracao.md).
+**Fluxo recomendado:** `python scripts\configurar_provedores.py` → **4. Adicionar conta Antigravity via agm** → (1) login de uma nova conta ou (2) usar conta já logada → escolher na lista → nome exibido. Se o `agm.exe` não existir (ou o antivírus o removeu), o menu explica e oferece compilar. Guia completo, antivírus e solução de problemas: [agm-integracao.md](agm-integracao.md).
 
-Resultado no `config.json` (o submenu **2 → 10** altera conta/caminho depois):
+Resultado no `config.json` (o submenu **2 → 9** altera conta/caminho depois):
 
 ```json
 {"id": "antigravity_2", "plugin": "antigravity_agm", "display_name": "Antigravity — Trabalho",

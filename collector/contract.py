@@ -152,7 +152,7 @@ def origin_signature(cfg: Dict[str, Any]) -> str:
     if cfg.get("plugin") and cfg.get("id"):
         parts.append(f"id={cfg['id']}")
     # antigravity_agm: conta e executável entram só no hash (nunca no snapshot).
-    for key in ("wincred_target", "antigravity_credentials_path", "agm_account", "agm_path"):
+    for key in ("antigravity_credentials_path", "agm_account", "agm_path"):
         if cfg.get(key):
             parts.append(f"{key}={cfg[key]}")
     h = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16]

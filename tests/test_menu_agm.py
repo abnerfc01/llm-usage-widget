@@ -1,4 +1,4 @@
-"""Fluxo guiado da opção 5 (agm): sem tocar no config real nem no agm real."""
+"""Fluxo guiado da opção 4 (agm): sem tocar no config real nem no agm real."""
 import contextlib, hashlib, io, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
@@ -55,7 +55,7 @@ class Base(unittest.TestCase):
 class AgmAusenteTest(Base):
     def test_ausente_explica_e_nao_executa_sem_confirmacao(self):
         with mock.patch.object(m.subprocess, 'run') as run:
-            rc, s = self.rodar(['5', ''], self.d / 'nao_existe' / 'agm.exe')
+            rc, s = self.rodar(['4', ''], self.d / 'nao_existe' / 'agm.exe')
         run.assert_not_called()
         self.assertIn('Não encontrei o agm.exe', s); self.assertIn('antivírus', s); self.assertIn('Antivírus e SmartScreen', s)
         self.assertEqual(self.agm_contas(), [])
@@ -65,7 +65,7 @@ class AgmAusenteTest(Base):
         def build(cmd, **kw):
             agm.parent.mkdir(); agm.write_bytes(b'x'); return subprocess.CompletedProcess(cmd, 0)
         with mock.patch.object(m.subprocess, 'run', side_effect=build) as run:
-            rc, s = self.rodar(['5', 's', '0'], agm)
+            rc, s = self.rodar(['4', 's', '0'], agm)
         args, kw = run.call_args
         self.assertEqual(args[0][:5], ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'])
         self.assertTrue(args[0][5].endswith('build_agm.ps1')); self.assertFalse(kw.get('shell'))
@@ -73,7 +73,7 @@ class AgmAusenteTest(Base):
 
     def test_build_com_erro(self):
         with mock.patch.object(m.subprocess, 'run', return_value=subprocess.CompletedProcess([], 3)):
-            _, s = self.rodar(['5', 's'], self.d / 'agm.exe')
+            _, s = self.rodar(['4', 's'], self.d / 'agm.exe')
         self.assertIn('código 3', s)
 
 
@@ -81,7 +81,7 @@ class AgmAusenteTest(Base):
 class FluxoComAgmFalsoTest(Base):
     def test_login_sucesso_lista_e_cria_com_alias(self):
         agm = fake_agm(self.d, json_text=doc(conta('a@x.com', 'trab'), conta('b@x.com')))
-        rc, s = self.rodar(['5', '1', '1', '', '0'], agm)
+        rc, s = self.rodar(['4', '1', '1', '', '0'], agm)
         self.assertEqual(rc, 0)
         self.assertIn('localhost:8888', s); self.assertIn('SHA-256:', s)
         self.assertIn('1. a@x.com | alias: trab | ok', s)
@@ -91,41 +91,41 @@ class FluxoComAgmFalsoTest(Base):
 
     def test_usa_email_sem_alias_e_nome_digitado(self):
         agm = fake_agm(self.d, json_text=doc(conta('b@x.com')))
-        self.rodar(['5', '2', '1', 'Minha Conta'], agm)
+        self.rodar(['4', '2', '1', 'Minha Conta'], agm)
         (c,) = self.agm_contas(); self.assertEqual((c['agm_account'], c['display_name']), ('b@x.com', 'Minha Conta'))
 
     def test_marca_ja_configuradas_e_recusa(self):
         agm = fake_agm(self.d, json_text=doc(conta('a@x.com', 'trab'), conta('b@x.com')))
-        self.rodar(['5', '2', '1', ''], agm)
-        _, s = self.rodar(['5', '2', '1'], agm)
+        self.rodar(['4', '2', '1', ''], agm)
+        _, s = self.rodar(['4', '2', '1'], agm)
         self.assertIn('[JÁ CONFIGURADA]', s.split('1. a@x.com')[1].splitlines()[0])
         self.assertNotIn('[JÁ CONFIGURADA]', s.split('2. b@x.com')[1].splitlines()[0])
         self.assertIn('já está configurada', s); self.assertEqual(len(self.agm_contas()), 1)
 
     def test_login_com_codigo_de_erro_nao_lista(self):
         agm = fake_agm(self.d, login_rc=2, json_text=doc(conta('a@x.com')))
-        _, s = self.rodar(['5', '1'], agm)
+        _, s = self.rodar(['4', '1'], agm)
         self.assertIn('código 2', s); self.assertEqual(self.agm_contas(), []); self.assertNotIn('Contas no agm', s)
 
     def test_escolha_invalida(self):
         agm = fake_agm(self.d, json_text=doc(conta('a@x.com')))
         for n in ('9', 'abc', '0'):
-            _, s = self.rodar(['5', '2', n], agm)
+            _, s = self.rodar(['4', '2', n], agm)
             self.assertIn('Número inválido', s)
         self.assertEqual(self.agm_contas(), [])
-        _, s = self.rodar(['5', '7'], agm); self.assertIn('Opção inválida', s)
+        _, s = self.rodar(['4', '7'], agm); self.assertIn('Opção inválida', s)
 
     def test_lista_vazia_orienta_login(self):
-        _, s = self.rodar(['5', '2'], fake_agm(self.d, json_text=doc()))
+        _, s = self.rodar(['4', '2'], fake_agm(self.d, json_text=doc()))
         self.assertIn('escolha a opção 1'.lower(), s.lower())
 
     def test_json_invalido_e_schema_inesperado(self):
         for txt in ('nao e json', json.dumps({'schema': 2, 'accounts': []}), json.dumps([1]), json.dumps({'schema': 1, 'accounts': [{'email': 5, 'ok': True}]})):
-            _, s = self.rodar(['5', '2'], fake_agm(self.d, json_text=txt))
+            _, s = self.rodar(['4', '2'], fake_agm(self.d, json_text=txt))
             self.assertIn('Não foi possível concluir', s); self.assertEqual(self.agm_contas(), [])
 
     def test_json_codigo_de_saida_nao_zero_e_sem_vazar_saida(self):
-        _, s = self.rodar(['5', '2'], fake_agm(self.d, json_text='SEGREDO-TOKEN', json_rc=1))
+        _, s = self.rodar(['4', '2'], fake_agm(self.d, json_text='SEGREDO-TOKEN', json_rc=1))
         self.assertIn('código 1', s); self.assertNotIn('SEGREDO-TOKEN', s)
 
     def test_saida_bruta_do_login_nao_e_capturada(self):
@@ -137,50 +137,50 @@ class FluxoComAgmFalsoTest(Base):
             return real(cmd, **kw)
         agm = fake_agm(self.d, json_text=doc())
         with mock.patch.object(m.subprocess, 'run', side_effect=espia):
-            self.rodar(['5', '1'], agm)
+            self.rodar(['4', '1'], agm)
         self.assertFalse(cap['shell']); self.assertNotIn('capture_output', cap); self.assertNotIn('stdout', cap)
         self.assertGreaterEqual(cap['timeout'], 600)
 
     def test_email_malicioso_na_lista_e_manual(self):
         agm = fake_agm(self.d, json_text=doc(conta('--x')))
-        _, s = self.rodar(['5', '2', '1', ''], agm)
+        _, s = self.rodar(['4', '2', '1', ''], agm)
         self.assertEqual(self.agm_contas(), []); self.assertIn('Não foi possível concluir', s)
-        _, s = self.rodar(['5', '3', 'Nome', '--x'], agm)
+        _, s = self.rodar(['4', '3', 'Nome', '--x'], agm)
         self.assertEqual(self.agm_contas(), [])
 
     def test_alias_invalido_cai_no_email(self):
         agm = fake_agm(self.d, json_text=doc(conta('a@x.com', '-bad alias')))
-        self.rodar(['5', '2', '1', 'N'], agm)
+        self.rodar(['4', '2', '1', 'N'], agm)
         (c,) = self.agm_contas(); self.assertEqual(c['agm_account'], 'a@x.com')
 
     def test_fallback_manual(self):
         agm = fake_agm(self.d, json_text=doc())
-        _, s = self.rodar(['5', '3', 'Manual', 'pessoa@x.com'], agm)
+        _, s = self.rodar(['4', '3', 'Manual', 'pessoa@x.com'], agm)
         (c,) = self.agm_contas(); self.assertEqual((c['agm_account'], c['display_name']), ('pessoa@x.com', 'Manual'))
-        _, s = self.rodar(['5', '3', '', 'pessoa@x.com'], agm); self.assertIn('Nome não pode', s)
+        _, s = self.rodar(['4', '3', '', 'pessoa@x.com'], agm); self.assertIn('Nome não pode', s)
 
     def test_nome_vazio_rejeitado_quando_sem_padrao(self):
         agm = fake_agm(self.d, json_text=doc(conta('')))
-        _, s = self.rodar(['5', '2', '1', ''], agm); self.assertEqual(self.agm_contas(), [])
+        _, s = self.rodar(['4', '2', '1', ''], agm); self.assertEqual(self.agm_contas(), [])
 
 
 class LoginMockadoTest(Base):
     def test_keyboard_interrupt(self):
         agm = self.d / 'agm.exe'; agm.write_bytes(b'x')
         with mock.patch.object(m.subprocess, 'run', side_effect=KeyboardInterrupt):
-            rc, s = self.rodar(['5', '1'], agm)
+            rc, s = self.rodar(['4', '1'], agm)
         self.assertEqual(rc, 0); self.assertIn('interrompido', s)
 
     def test_timeout_do_login(self):
         agm = self.d / 'agm.exe'; agm.write_bytes(b'x')
         with mock.patch.object(m.subprocess, 'run', side_effect=subprocess.TimeoutExpired('agm', 600)):
-            _, s = self.rodar(['5', '1'], agm)
+            _, s = self.rodar(['4', '1'], agm)
         self.assertIn('10 minutos', s)
 
     def test_json_timeout(self):
         agm = self.d / 'agm.exe'; agm.write_bytes(b'x')
         with mock.patch.object(m.subprocess, 'run', side_effect=subprocess.TimeoutExpired('agm', 60)):
-            _, s = self.rodar(['5', '2'], agm)
+            _, s = self.rodar(['4', '2'], agm)
         self.assertIn('60 s', s)
 
 

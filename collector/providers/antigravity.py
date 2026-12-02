@@ -136,46 +136,26 @@ def _decode_cred_json(raw: bytes) -> Optional[Dict[str, Any]]:
     return None
 
 
-_WINCRED_TARGET_RE = re.compile(r"[A-Za-z0-9:_.\- ]{1,128}")
-
-
-def _valid_wincred_target(value: Any) -> bool:
-    return isinstance(value, str) and _WINCRED_TARGET_RE.fullmatch(value) is not None and bool(value.strip())
-
-
 def _resolve_credentials(cfg: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """Read-only credential resolution. Never refreshes tokens.
-
-    Priority: credentials_path > wincred_target > default Credential Manager target.
-    """
-    try:
-        explicit = cfg.get("credentials_path") or cfg.get("antigravity_credentials_path")
-        if isinstance(explicit, str) and explicit.strip():
-            p = Path(os.path.expandvars(os.path.expanduser(explicit.strip())))
-            if not p.exists():
-                return None, "missing_credential"
-            try:
-                obj = json.loads(p.read_text(encoding="utf-8"))
-            except Exception:
-                return None, "invalid_response"
-            return _extract_token_from_obj(obj)
-
-        target = WINCRED_TARGET
-        if "wincred_target" in cfg and cfg.get("wincred_target") not in (None, ""):
-            target = cfg.get("wincred_target")
-            if not _valid_wincred_target(target):
-                return None, "missing_credential"
-            target = target.strip()
-
-        raw = _read_wincred_blob(target)
-        if raw is None:
+    """Read-only credential resolution. Never refreshes tokens."""
+    explicit = cfg.get("credentials_path") or cfg.get("antigravity_credentials_path")
+    if isinstance(explicit, str) and explicit.strip():
+        p = Path(os.path.expandvars(os.path.expanduser(explicit.strip())))
+        if not p.exists():
             return None, "missing_credential"
-        obj = _decode_cred_json(raw)
-        if obj is None:
+        try:
+            obj = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
             return None, "invalid_response"
         return _extract_token_from_obj(obj)
-    except Exception:
+
+    raw = _read_wincred_blob(WINCRED_TARGET)
+    if raw is None:
+        return None, "missing_credential"
+    obj = _decode_cred_json(raw)
+    if obj is None:
         return None, "invalid_response"
+    return _extract_token_from_obj(obj)
 
 
 def _post_json(

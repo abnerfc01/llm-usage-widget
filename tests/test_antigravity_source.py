@@ -324,42 +324,39 @@ class AntigravityMultiAccountTests(unittest.TestCase):
             with mock.patch("collector.providers.antigravity._post_json", side_effect=fake_post):
                 return antigravity.collect(cfg, None), seen
 
-    def test_two_accounts_distinct_snapshots_and_isolated_failure(self):
-        blobs = {antigravity.WINCRED_TARGET: self._blob("tok-a"), "gemini:antigravity-work": self._blob("tok-b")}
+    def test_default_account_still_reads_default_target(self):
+        blobs = {antigravity.WINCRED_TARGET: self._blob("tok-a")}
         a, seen_a = self._run({"id": "antigravity"}, blobs)
-        b, seen_b = self._run({"id": "antigravity_2", "wincred_target": "gemini:antigravity-work"}, blobs)
         self.assertAlmostEqual(a["data"]["quotas"][0]["used_percent"], 20.0)
-        self.assertAlmostEqual(b["data"]["quotas"][0]["used_percent"], 90.0)
         self.assertEqual(seen_a, ["Bearer tok-a"])
-        self.assertEqual(seen_b, ["Bearer tok-b"])
-        # second account's credential missing does not touch the first
-        del blobs["gemini:antigravity-work"]
-        b2, _ = self._run({"id": "antigravity_2", "wincred_target": "gemini:antigravity-work"}, blobs)
-        a2, _ = self._run({"id": "antigravity"}, blobs)
-        self.assertEqual(b2["error"]["code"], "missing_credential")
-        self.assertTrue(a2["ok"])
 
-    def test_credentials_path_beats_wincred_target(self):
-        blobs = {"gemini:antigravity-work": self._blob("tok-b")}
+    def test_legacy_wincred_target_key_is_ignored(self):
+        """Old config.json entries with wincred_target must not break: the key is unknown and ignored."""
+        from collector.config import load_config
+        blobs = {antigravity.WINCRED_TARGET: self._blob("tok-a"), "gemini:antigravity-work": self._blob("tok-b")}
+        legacy = {"id": "antigravity_2", "plugin": "antigravity", "display_name": "Old", "kind": "quota",
+                  "enabled": True, "visible": True, "order": 50, "collection_interval_seconds": 600,
+                  "credential_ref": "antigravity_2_default", "wincred_target": "gemini:antigravity-work"}
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "config.json"
+            p.write_text(json.dumps({"providers": [legacy]}), encoding="utf-8")
+            cfg = next(x for x in load_config(p)["providers"] if x["id"] == "antigravity_2")
+        res, seen = self._run(cfg, blobs)
+        self.assertTrue(res["ok"])
+        self.assertEqual(seen, ["Bearer tok-a"])  # falls back to the default target, never the legacy one
+
+    def test_credentials_path_still_supported(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "c.json"
-            p.write_bytes(self._blob("tok-a"))
-            res, seen = self._run({"id": "x", "credentials_path": str(p), "wincred_target": "gemini:antigravity-work"}, blobs)
+            p.write_bytes(self._blob("tok-b"))
+            res, seen = self._run({"id": "x", "credentials_path": str(p)}, {})
         self.assertTrue(res["ok"])
-        self.assertEqual(seen[0], "Bearer tok-a")
-
-    def test_invalid_wincred_target_rejected_without_reading(self):
-        for bad in ("a/b", "x" * 129, "a\nb", "..\evil", 123, ["x"], "   "):
-            with mock.patch("collector.providers.antigravity._read_wincred_blob", side_effect=AssertionError("no read")):
-                res = antigravity.collect({"id": "x", "wincred_target": bad}, None)
-            self.assertFalse(res["ok"])
-            self.assertIn(res["error"]["code"], ("missing_credential", "invalid_response"))
+        self.assertEqual(seen[0], "Bearer tok-b")
 
     def test_origin_signature_differs_per_account(self):
         from collector.contract import origin_signature
         base = {"plugin": "antigravity", "credential_ref": "antigravity_default"}
         s1 = origin_signature({**base, "id": "antigravity"})
         s2 = origin_signature({**base, "id": "antigravity_2"})
-        s3 = origin_signature({**base, "id": "antigravity_2", "wincred_target": "t"})
-        s4 = origin_signature({**base, "id": "antigravity_3", "wincred_target": "t"})
-        self.assertEqual(len({s1, s2, s3, s4}), 4)
+        s3 = origin_signature({**base, "id": "antigravity_3"})
+        self.assertEqual(len({s1, s2, s3}), 3)

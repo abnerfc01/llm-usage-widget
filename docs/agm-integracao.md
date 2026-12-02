@@ -42,7 +42,7 @@ Por isso: **o repositório não contém código do agm**. Versionamos só um arq
 |---|---|
 | `tools/agm/json_cmd.go` | Nosso subcomando `json` (cobra), somente leitura. |
 | `scripts/build_agm.ps1` | Clona/reaproveita o agm, fixa o commit, copia `json_cmd.go`, compila e imprime o SHA-256. |
-| `scripts/configurar_provedores.py` | Menu de configuração (opção 5 guiada). |
+| `scripts/configurar_provedores.py` | Menu de configuração (opção 4 guiada). |
 | `collector/providers/antigravity_agm.py` | Coletor: só roda `agm json --account <x>`. |
 
 ## 2. Pré-requisitos
@@ -139,7 +139,7 @@ Opcional, para dar apelidos: `.\agm.exe alias trabalho pessoa@exemplo.com`.
 ```powershell
 python scripts\configurar_provedores.py
 ```
-Escolha **5. Adicionar conta Antigravity via agm**. O assistente:
+Escolha **4. Adicionar conta Antigravity via agm**. O assistente:
 
 1. **Procura o `agm.exe`.** Se não achar, explica as 3 causas prováveis (não compilado, antivírus, outro caminho) e pergunta `[s/N]` se pode rodar o build por você (`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_agm.ps1`). Nada é executado sem o seu `s`.
 2. **Mostra o SHA-256** do arquivo (só informativo).
@@ -207,7 +207,7 @@ Depois de adicionar, aguarde a próxima coleta (intervalo padrão 600 s) ou rode
 ## 8. Manutenção
 
 - **Renovação do token:** o `agm json` renova sozinho o token de acesso expirado (e grava o novo no banco do agm). É comportamento aceito e é a única escrita além da criação inicial dos arquivos.
-- **`auth_expired`:** o login da conta deixou de valer (senha trocada, acesso revogado, token muito antigo). Solução: `agm login` de novo para aquela conta (menu 5 → 1 ou linha de comando).
+- **`auth_expired`:** o login da conta deixou de valer (senha trocada, acesso revogado, token muito antigo). Solução: `agm login` de novo para aquela conta (menu 4 → 1 ou linha de comando).
 - **Atualizar o agm = recompilar com commit fixo.** O script sempre compila o commit auditado. **Trocar de commit exige nova auditoria** (editar `$PinnedCommit` é decisão sua, fora do automático).
 - **Remover uma conta do widget:** menu **2 → escolha a conta → 8. Remover conta**. Isso não apaga o login no agm.
 - **Remover uma conta do agm:** use o comando de remoção do próprio agm (`agm --help` lista; prefira só remover contas, não rodar comandos da §9).
@@ -241,15 +241,15 @@ O widget só usa `json`. Não rode estes (mexem em credenciais/processos fora do
 | "HEAD difere do commit fixo" | Clone alterado. | Apague `...\agm\src` e rode o build de novo. |
 | Login: porta ocupada | Outro programa usa 8888. | O agm tenta até 8892; feche o que usa as portas ou espere. |
 | Navegador não abre | Navegador padrão ausente/bloqueado. | O agm imprime a URL: copie e cole no navegador. |
-| `auth_expired` | Login inválido/expirado. | `agm login` de novo (menu 5 → 1). |
-| `not_found` | `agm_account` não existe no agm (e-mail/alias errado). | Confira com `agm list`; corrija no menu 2 → 10. |
+| `auth_expired` | Login inválido/expirado. | `agm login` de novo (menu 4 → 1). |
+| `not_found` | `agm_account` não existe no agm (e-mail/alias errado). | Confira com `agm list`; corrija no menu 2 → 9. |
 | `timeout` | Rede lenta ou Google demorando. | Tente depois; o limite é 30 s por conta. |
 | Conta aparece sem dados | Primeira coleta ainda não rodou, ou erro acima. | Aguarde o intervalo ou rode `scripts\collect_once.ps1`; veja o erro na gaveta. |
 | `agm json` lento | Contas consultadas em sequência (até 30 s cada). | Normal com muitas contas; o menu espera até 60 s. |
 | "Não foi possível abrir a configuração" / `config.json` inválido | Arquivo editado com erro. | Corrija o JSON ou apague o arquivo para voltar ao padrão (faça backup). |
 | Menu: "formato inesperado" | `agm.exe` diferente do nosso (sem o comando `json`). | Recompile com `build_agm.ps1`. |
 | Conta mostra `unsupported` (`unknown_plugin`) logo depois de atualizar o projeto | O coletor em segundo plano carregou o código antigo na memória e não conhece o plugin novo `antigravity_agm`. | Reinicie **só** o coletor do LLM Usage: encerre o processo `pythonw.exe -m collector collect-loop --config ...\LLMUsageWidget\config.json` e rode `Start-ScheduledTask -TaskName 'LLMUsageWidget-Collector'` no PowerShell. Não crie uma segunda instância. |
-| `not_found` mesmo com o `agm` logado | Erro de digitação no `agm_account` (ex.: `trabaho` em vez de `trabalho`). | Compare com a coluna de e-mail de `.\agm.exe list` e corrija no menu 2 → 10. |
+| `not_found` mesmo com o `agm` logado | Erro de digitação no `agm_account` (ex.: `trabaho` em vez de `trabalho`). | Compare com a coluna de e-mail de `.\agm.exe list` e corrija no menu 2 → 9. |
 
 ## 11. Segurança e privacidade
 
@@ -330,7 +330,7 @@ Como o widget usa o contrato: o coletor (`collector/providers/antigravity_agm.py
 
 **Preciso do agm para usar o widget com uma única conta?** Não. Com uma só conta o plugin `antigravity` direto continua funcionando (veja [multi-conta-antigravity.md](multi-conta-antigravity.md)).
 
-**O widget faz login por mim?** Não. O login é sempre você (menu 5 → 1 ou `agm login`); o coletor só lê.
+**O widget faz login por mim?** Não. O login é sempre você (menu 4 → 1 ou `agm login`); o coletor só lê.
 
 **Isso muda a conta logada no meu Antigravity?** Não, desde que você evite `switch`/`auto-switch` (§9).
 
