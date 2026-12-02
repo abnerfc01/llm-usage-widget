@@ -14,7 +14,7 @@
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias%20externas-0-success?style=flat-square)
 ![Somente leitura](https://img.shields.io/badge/coleta-somente%20leitura-blue?style=flat-square&logo=shield&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-104%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
+![Testes](https://img.shields.io/badge/testes-169%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
 [![Issues](https://img.shields.io/github/issues/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget/issues)
 [![Stars](https://img.shields.io/github/stars/abnerfc01/llm-usage-widget?style=flat-square&logo=github)](https://github.com/abnerfc01/llm-usage-widget/stargazers)
 [![Tamanho do código](https://img.shields.io/github/languages/code-size/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget)
@@ -27,11 +27,24 @@
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
+## 🖼️ Veja em ação
+
+<div align="center">
+<img src="docs/assets/widget-compacto.png" alt="Visão compacta: uma linha por conta mostrando a janela mais crítica, com pontos para as demais" width="430">
+&nbsp;&nbsp;
+<img src="docs/assets/widget-gaveta.png" alt="Gaveta de detalhes aberta com todas as janelas e modelos de uma conta" width="300">
+<br><sub>Capturas reais do widget no Rainmeter, com dados sintéticos. Esquerda: visão compacta. Direita: gaveta de detalhes.</sub>
+</div>
+
+Cada linha mostra a **janela mais crítica** da conta (5H, SEMANA ou MÊS), com o rótulo, a barra, o ritmo de consumo e **pontos coloridos** para as outras janelas. Clique numa conta para abrir a gaveta com todas as janelas e modelos.
+
+<img src="docs/assets/divider.svg" alt="" width="100%">
+
 ## ✨ Recursos
 
 | | |
 |---|---|
-| 📊 **Cotas em tempo real** | Barras de uso por janela (5 h, semana, mês) com horário de reset e ritmo de consumo. |
+| 📊 **Cotas em tempo real** | Janela mais crítica de cada conta na linha (5 h, semana ou mês), com ritmo de consumo; todas as janelas e horários de reset na gaveta. |
 | 🧩 **Vários provedores num só widget** | Claude, Codex, Antigravity, OpenCode Go e Cursor lado a lado, na ordem que você escolher. |
 | 👥 **Múltiplas contas Antigravity** | Acompanhe mais de uma conta Antigravity ao mesmo tempo, cada uma com nome próprio. |
 | 🎛️ **Configuração por menu** | Ative, desative, oculte, reordene, renomeie, adicione e **remova** contas sem editar JSON. |
@@ -126,7 +139,8 @@ Dê dois cliques em **`Configurar-provedores.cmd`** (ou rode `py -3 scripts/conf
 pip install lupa                                   # necessário só para os testes da skin
 python -m unittest discover -s tests -t .          # coletor
 python -m unittest skin.tests.test_skin_logic skin.tests.test_live_geometry skin.tests.test_model_only `
-    skin.tests.test_layout_margens skin.tests.test_disabled_accounts skin.tests.test_icon_fallback   # skin
+    skin.tests.test_layout_margens skin.tests.test_disabled_accounts skin.tests.test_icon_fallback `
+    skin.tests.test_janela_critica skin.tests.runtime_qa   # skin
 ```
 
 ## 🗺️ Documentação
