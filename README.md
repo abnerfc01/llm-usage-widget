@@ -1,35 +1,142 @@
-# LLM Usage Widget
+<div align="center">
 
-<p align="left">
-  <a href="https://github.com/abnerfc01/llm-usage-widget/releases"><img alt="Release" src="https://img.shields.io/github/v/release/abnerfc01/llm-usage-widget?include_prereleases&style=flat-square&color=1a7f37"></a>
-  <img alt="Python" src="https://img.shields.io/badge/python-3.8%2B-1a7f37?style=flat-square&logo=python&logoColor=white">
-  <img alt="Status" src="https://img.shields.io/badge/status-em%20desenvolvimento-orange?style=flat-square">
-  <a href="https://github.com/abnerfc01/llm-usage-widget/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/abnerfc01/llm-usage-widget?style=flat-square&color=1a7f37"></a>
-</p>
+<img src="docs/assets/banner.svg" alt="LLM Usage Widget — Monitor de cotas de IA para Rainmeter" width="100%">
 
-Widget estilo **Rainmeter** para acompanhar, direto na área de trabalho, o **uso e os limites das suas contas de LLM** (Claude, Codex, OpenCode, Agy e outras) — sem precisar abrir cada painel manualmente.
+<br>
 
-## O que ele faz
+[![Release](https://img.shields.io/github/v/release/abnerfc01/llm-usage-widget?include_prereleases&style=for-the-badge&color=1a7f37&logo=github)](https://github.com/abnerfc01/llm-usage-widget/releases)
+[![Último commit](https://img.shields.io/github/last-commit/abnerfc01/llm-usage-widget?style=for-the-badge&color=1a7f37&logo=git&logoColor=white)](https://github.com/abnerfc01/llm-usage-widget/commits/main)
+[![Status](https://img.shields.io/badge/status-em%20desenvolvimento-orange?style=for-the-badge)](KANBAN.md)
 
-- Coleta localmente o consumo/percentual de uso de cada provedor configurado.
-- Mostra tudo numa skin leve do Rainmeter, com atualização automática.
-- Configuração guiada por menu (`Configurar-provedores.cmd`), sem precisar editar JSON na mão.
+![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![Lua](https://img.shields.io/badge/skin-Lua%205.1-2C2D72?style=flat-square&logo=lua&logoColor=white)
+![Rainmeter](https://img.shields.io/badge/Rainmeter-4.x-0078D6?style=flat-square&logo=windows11&logoColor=white)
+![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)
+![Dependências](https://img.shields.io/badge/depend%C3%AAncias%20externas-0-success?style=flat-square)
+![Somente leitura](https://img.shields.io/badge/coleta-somente%20leitura-blue?style=flat-square&logo=shield&logoColor=white)
+![Testes](https://img.shields.io/badge/testes-104%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
+[![Issues](https://img.shields.io/github/issues/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget/issues)
+[![Stars](https://img.shields.io/github/stars/abnerfc01/llm-usage-widget?style=flat-square&logo=github)](https://github.com/abnerfc01/llm-usage-widget/stargazers)
+[![Tamanho do código](https://img.shields.io/github/languages/code-size/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget)
 
-## Começando
+**Veja, direto na área de trabalho, quanto resta das cotas das suas contas de IA — sem abrir um painel por serviço.**
 
-Veja o **[Manual de uso completo](MANUAL.md)** para configurar as contas e instalar a skin.
+[Recursos](#-recursos) · [Provedores](#-provedores-suportados) · [Instalação](#-instalação-rápida) · [Gerenciar contas](#-gerenciar-contas) · [Arquitetura](#-arquitetura) · [Segurança](#-segurança-e-privacidade)
 
-## Estrutura do projeto
+</div>
+
+<img src="docs/assets/divider.svg" alt="" width="100%">
+
+## ✨ Recursos
+
+| | |
+|---|---|
+| 📊 **Cotas em tempo real** | Barras de uso por janela (5 h, semana, mês) com horário de reset e ritmo de consumo. |
+| 🧩 **Vários provedores num só widget** | Claude, Codex, Antigravity, OpenCode Go e Cursor lado a lado, na ordem que você escolher. |
+| 👥 **Múltiplas contas Antigravity** | Acompanhe mais de uma conta Antigravity ao mesmo tempo, cada uma com nome próprio. |
+| 🎛️ **Configuração por menu** | Ative, desative, oculte, reordene, renomeie, adicione e **remova** contas sem editar JSON. |
+| 🔒 **Somente leitura** | Nunca renova tokens, nunca gera uso pago e nunca grava segredos no disco ou no repositório. |
+| 🛡️ **Isolamento por provedor** | Cada coleta roda em processo separado com timeout; a falha de um serviço não derruba os outros. |
+| ⏱️ **Frescor confiável** | A skin recalcula o envelhecimento dos dados pelo relógio local e avisa quando estão defasados. |
+| 💸 **APIs monetárias** | Gasto com moeda, período e orçamento de referência local para serviços cobrados por uso. |
+
+<img src="docs/assets/divider.svg" alt="" width="100%">
+
+## 🔌 Provedores suportados
+
+| Provedor | Fonte dos dados | Credencial |
+|---|---|---|
+| **Claude** | Endpoint de uso (OAuth), leitura direta | `~/.claude/.credentials.json` ou caminho configurado |
+| **Codex** | Endpoint de uso | `~/.codex/auth.json` |
+| **Antigravity** | Resumo de cotas da conta, independente do Orca | Gerenciador de Credenciais do Windows ou arquivo configurado |
+| **OpenCode Go** | Uso lido das credenciais locais | Credenciais locais do OpenCode |
+| **Cursor** | Detecção de instalação (consulta de uso ainda não verificada) | — |
+
+> Quer outro serviço? O assistente cria um modelo de plugin em `collector/providers/`; basta implementar a consulta documentada e somente leitura.
+
+<img src="docs/assets/divider.svg" alt="" width="100%">
+
+## 🚀 Instalação rápida
+
+**Requisitos:** Windows, [Rainmeter](https://www.rainmeter.net/) e Python 3.12+ (sem dependências externas).
+
+```powershell
+# 1. Criar a configuração padrão (não instala serviços nem altera o Rainmeter)
+py -3 -m collector init-config
+
+# 2. Fazer uma coleta de teste
+py -3 -m collector collect-once
+
+# 3. Manter a coleta em execução (intervalo em segundos)
+py -3 -m collector collect-loop --interval 300
+```
+
+Depois copie a pasta `skin/` para a pasta de skins do Rainmeter e carregue **LLMUsage**. O guia completo está no **[Manual de uso](MANUAL.md)**.
+
+<img src="docs/assets/divider.svg" alt="" width="100%">
+
+## 👥 Gerenciar contas
+
+Dê dois cliques em **`Configurar-provedores.cmd`** (ou rode `py -3 scripts/configurar_provedores.py`).
+
+| Menu | O que faz |
+|---|---|
+| `1` Listar | Mostra contas, estado (ativa/desativada), visibilidade, ordem e intervalo. |
+| `2` Configurar conta | Ativar/desativar, mostrar/ocultar, intervalo, ordem, nome, credencial, orçamento e **remover**. |
+| `3` Adicionar conta | Cria uma conta nova (desativada até o plugin ser implementado). |
+| `4` Adicionar conta Antigravity | Cria `antigravity_2`, `antigravity_3`… já ativas, apontando para outra fonte de credencial. |
+
+- **Desativar** uma conta a esconde da tela e interrompe a coleta; **remover** apaga a entrada da configuração.
+- Passo a passo e limites do uso de várias contas Antigravity: **[docs/multi-conta-antigravity.md](docs/multi-conta-antigravity.md)**.
+
+<img src="docs/assets/divider.svg" alt="" width="100%">
+
+## 🏗️ Arquitetura
+
+<div align="center">
+<img src="docs/assets/arquitetura.svg" alt="Provedores → Coletor Python → snapshot.json → Skin Rainmeter" width="100%">
+</div>
+
+1. O **coletor** consulta cada provedor em um processo isolado, com timeout, e normaliza tudo no contrato v1.
+2. O resultado é publicado de forma atômica em `%LOCALAPPDATA%\LLMUsageWidget\snapshot.json`.
+3. A **skin** lê o snapshot, recalcula o frescor e desenha as barras, a gaveta de detalhes e os alertas.
 
 | Pasta | Conteúdo |
 |---|---|
-| `collector/` | Coletor Python que lê as credenciais locais e calcula o uso por provedor |
-| `skin/` | Skin do Rainmeter (exibição) |
-| `scripts/` | Utilitários de configuração |
-| `examples/` | Exemplos de configuração de provedores |
-| `tests/` | Testes automatizados |
-| `docs/` | Documentação técnica adicional |
+| `collector/` | Coletor Python e plugins de provedores (`collector/providers/`) |
+| `skin/` | Skin Rainmeter (Lua + INI) e testes da skin |
+| `scripts/` | Assistente de configuração e utilitários de coleta |
+| `examples/` | Exemplos de configuração |
+| `tests/` | Testes automatizados do coletor |
+| `docs/` | Contrato, decisões, validações e guias técnicos |
+| `design/` | Especificação e mockup de design |
 
-## Status
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
-Projeto em desenvolvimento ativo — acompanhe o progresso em [KANBAN.md](KANBAN.md).
+## 🔐 Segurança e privacidade
+
+- Credenciais **nunca** são copiadas, registradas ou gravadas na configuração, no snapshot ou no repositório.
+- Os tokens não são renovados pelo coletor: se expirarem, o widget mostra um aviso em vez de tentar reautenticar.
+- Erros são publicados como códigos seguros (`auth_expired`, `missing_credential`, `network`…), sem resposta bruta.
+- Caminhos e alvos de credencial configurados são validados antes do uso.
+
+## 🧪 Testes
+
+```powershell
+pip install lupa                                   # necessário só para os testes da skin
+python -m unittest discover -s tests -t .          # coletor
+python -m unittest skin.tests.test_skin_logic skin.tests.test_live_geometry skin.tests.test_model_only `
+    skin.tests.test_layout_margens skin.tests.test_disabled_accounts skin.tests.test_icon_fallback   # skin
+```
+
+## 🗺️ Documentação
+
+[Manual de uso](MANUAL.md) · [Contrato do coletor](docs/contrato-coletor-proposta.md) · [Múltiplas contas Antigravity](docs/multi-conta-antigravity.md) · [Integração Antigravity](docs/antigravity-integracao.md) · [Design](design/design-spec.md) · [Kanban](KANBAN.md)
+
+## 📌 Status
+
+Projeto em desenvolvimento ativo. Acompanhe o andamento em [KANBAN.md](KANBAN.md) e abra uma [issue](https://github.com/abnerfc01/llm-usage-widget/issues) para sugerir melhorias.
+
+<div align="center">
+<sub>Feito para quem vive no limite das cotas. ⚡</sub>
+</div>
