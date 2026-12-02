@@ -20,7 +20,7 @@ class LiveGeometryTests(unittest.TestCase):
         ]
 
     def test_move_to_150px_without_refresh(self):
-        """Mover de posição segura para 150px úteis reconfigura para 3 linhas sem !Refresh."""
+        """Mover de posição segura para 150px úteis reconfigura para 4 linhas (pitch 20) sem !Refresh."""
         h = Harness(
             snapshot(self.providers_8),
             secondary_workarea=self.secondary,
@@ -28,19 +28,20 @@ class LiveGeometryTests(unittest.TestCase):
             config_y=120,
         )
         h.call("Initialize")
-        self.assertEqual(h.variables.get("SkinHeight"), "186")
+        self.assertEqual(h.variables.get("SkinHeight"), "182")
 
         # Simula movimentação para Y=930 (150px disponíveis até Y=1080)
+        # 40 + 4*20 + 22 = 142 <= 150 < 162 -> 4 linhas
         h.variables["CURRENTCONFIGY"] = "930"
         h.call("Update")
 
-        self.assertEqual(h.variables.get("SkinHeight"), "136")
-        self.assertEqual(h.height(), 136)
+        self.assertEqual(h.variables.get("SkinHeight"), "142")
+        self.assertEqual(h.height(), 142)
         self.assertEqual(h.overflowing(150), [])
         self.assertTrue(h.visible("Row1Name"))
-        self.assertTrue(h.visible("Row3Name"))
-        self.assertFalse(h.visible("Row4Name"))
+        self.assertTrue(h.visible("Row4Name"))
         self.assertFalse(h.visible("Row5Name"))
+        self.assertFalse(h.visible("Row6Name"))
 
     def test_move_to_50px_without_refresh(self):
         """Mover de posição segura para 50px úteis colapsa corpo sem !Refresh."""
@@ -60,11 +61,11 @@ class LiveGeometryTests(unittest.TestCase):
         self.assertEqual(h.height(), 34)
         self.assertEqual(h.overflowing(50), [])
         self.assertEqual(h.option("MeterTitle", "Text"), "USO DE IA (recolhido)")
-        for i in range(1, 6):
+        for i in range(1, 7):
             self.assertFalse(h.visible(f"Row{i}Name"))
 
     def test_return_from_bottom_to_safe_position(self):
-        """Retornar da borda inferior para posição aberta restaura as 5 linhas completas."""
+        """Retornar da borda inferior para posição aberta restaura as 6 linhas completas."""
         h = Harness(
             snapshot(self.providers_8),
             secondary_workarea=self.secondary,
@@ -78,10 +79,10 @@ class LiveGeometryTests(unittest.TestCase):
         h.variables["CURRENTCONFIGY"] = "120"
         h.call("Update")
 
-        self.assertEqual(h.variables.get("SkinHeight"), "186")
-        self.assertEqual(h.height(), 186)
+        self.assertEqual(h.variables.get("SkinHeight"), "182")
+        self.assertEqual(h.height(), 182)
         self.assertEqual(h.overflowing(960), [])
-        for i in range(1, 6):
+        for i in range(1, 7):
             self.assertTrue(h.visible(f"Row{i}Name"))
 
     def test_negative_monitor_detection(self):
@@ -100,10 +101,10 @@ class LiveGeometryTests(unittest.TestCase):
         h.variables["CURRENTCONFIGY"] = "930"
         h.call("Update")
 
-        self.assertEqual(h.variables.get("SkinHeight"), "136")
+        self.assertEqual(h.variables.get("SkinHeight"), "142")
         self.assertEqual(h.overflowing(150), [])
-        self.assertTrue(h.visible("Row3Name"))
-        self.assertFalse(h.visible("Row4Name"))
+        self.assertTrue(h.visible("Row4Name"))
+        self.assertFalse(h.visible("Row5Name"))
 
     def test_page_consistency_on_move(self):
         """Página corrente 2 é preservada durante movimentações sem reset indevido."""
@@ -116,26 +117,28 @@ class LiveGeometryTests(unittest.TestCase):
         h.call("Initialize")
         self.assertEqual(h.option("MeterPageText", "Text"), "1 / 2")
 
-        # Navega para página 2 (prov_6 .. prov_8)
+        # Navega para página 2 (6 por página -> prov_7 .. prov_8)
         h.call("NextPage")
         self.assertEqual(h.option("MeterPageText", "Text"), "2 / 2")
-        self.assertEqual(h.option("Row1Name", "Text"), "prov_6")
+        self.assertEqual(h.option("Row1Name", "Text"), "prov_7")
+        self.assertEqual(h.option("Row2Name", "Text"), "prov_8")
+        self.assertFalse(h.visible("Row3Name"))
 
-        # Move para Y=930 (3 itens por página -> página 2 cobre prov_4 .. prov_6)
+        # Move para Y=930 (4 itens por página -> página 2 cobre prov_5 .. prov_8)
         h.variables["CURRENTCONFIGY"] = "930"
         h.call("Update")
-        self.assertEqual(h.option("MeterPageText", "Text"), "2 / 3")
-        self.assertEqual(h.option("Row1Name", "Text"), "prov_4")
+        self.assertEqual(h.option("MeterPageText", "Text"), "2 / 2")
+        self.assertEqual(h.option("Row1Name", "Text"), "prov_5")
 
         # Move para Y=1030 (corpo recolhido)
         h.variables["CURRENTCONFIGY"] = "1030"
         h.call("Update")
 
-        # Retorna para posição segura (5 itens por página -> página 2 cobre prov_6..prov_8)
+        # Retorna para posição segura (6 itens por página -> página 2 cobre prov_7..prov_8)
         h.variables["CURRENTCONFIGY"] = "120"
         h.call("Update")
         self.assertEqual(h.option("MeterPageText", "Text"), "2 / 2")
-        self.assertEqual(h.option("Row1Name", "Text"), "prov_6")
+        self.assertEqual(h.option("Row1Name", "Text"), "prov_7")
 
     def test_pinned_drawer_consistency_on_move(self):
         """Gaveta fixada recolhe temporariamente em espaço restrito e reabre na volta."""
@@ -150,12 +153,12 @@ class LiveGeometryTests(unittest.TestCase):
         # Fixa gaveta na linha 1
         h.call("OnRowClick", 1)
         self.assertTrue(h.visible("DrawerTitle"))
-        self.assertGreater(h.height(), 186)
+        self.assertGreater(h.height(), 182)
 
         # Move para Y=930 (150px disponíveis: sem espaço para gaveta)
         h.variables["CURRENTCONFIGY"] = "930"
         h.call("Update")
-        self.assertEqual(h.variables.get("SkinHeight"), "136")
+        self.assertEqual(h.variables.get("SkinHeight"), "142")
         self.assertFalse(h.visible("DrawerTitle"))
         self.assertEqual(h.overflowing(150), [])
 
@@ -163,7 +166,7 @@ class LiveGeometryTests(unittest.TestCase):
         h.variables["CURRENTCONFIGY"] = "120"
         h.call("Update")
         self.assertTrue(h.visible("DrawerTitle"))
-        self.assertGreater(h.height(), 186)
+        self.assertGreater(h.height(), 182)
 
     def test_budget_period_label_novembro(self):
         """Verifica que o label de período 'Novembro' é exibido no tooltip e na gaveta."""
@@ -182,8 +185,9 @@ class LiveGeometryTests(unittest.TestCase):
         h.call("Initialize")
 
         # Tooltips da linha compacta
-        tooltip_col1 = h.option("Row1Col1Text", "ToolTipText") or ""
-        tooltip_col3 = h.option("Row1Col3Text", "ToolTipText") or ""
+        # Proposta D: gasto em Row1Sub e percentual do orçamento em Row1Value
+        tooltip_col1 = h.option("Row1Sub", "ToolTipText") or ""
+        tooltip_col3 = h.option("Row1Value", "ToolTipText") or ""
         tooltip_hitbox = h.option("Row1Hitbox", "ToolTipText") or ""
 
         self.assertIn("Novembro", tooltip_col1)

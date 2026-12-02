@@ -136,7 +136,7 @@ class Harness:
             "WORKAREAY": "0",
             "CURRENTCONFIGX": str(config_x),
             "CURRENTCONFIGY": str(1000 - available if config_y is None else config_y),
-            "SkinHeight": "186",
+            "SkinHeight": "182",
         }
         if explicit_snapshot_path:
             self.variables["SnapshotPath"] = FAKE_CUSTOM_SNAPSHOT
@@ -337,7 +337,7 @@ class RuntimeSkinQA(unittest.TestCase):
                     h.call("Initialize")
                     self.assertFalse(h.visible("MeterEmptyNotice"), label)
                     self.assertEqual(h.option("Row1Name"), "Bridge QA")
-                    self.assertEqual(h.option("Row1Col1Text"), "12%")
+                    self.assertEqual(h.option("Row1Value"), "12%")
 
     def assert_json_lua_whitespace(self, literals):
         lua = LuaRuntime(unpack_returned_tuples=True)
@@ -464,7 +464,11 @@ class RuntimeSkinQA(unittest.TestCase):
         self.assertTrue(h.visible("DrawerTitle"))
         h.snapshot_text = snapshot([provider(quotas=[quota(pct=20), *models])])
         h.update(200)
-        self.assertEqual(h.option("Row1Col1Text"), "20%")
+        # Proposta D: a linha mostra a janela crítica (SEMANA 50%• dos modelos);
+        # a 5H atualizada pelo polling aparece na gaveta fixada e na dica da linha.
+        self.assertEqual(h.option("Row1Value"), "50%•")
+        self.assertEqual(h.option("DrawerWin1Val"), "20%")
+        self.assertIn("5H 20%", h.option("Row1Hitbox", "ToolTipText") or "")
         h.call("OnRowClick", 1)
         self.assertFalse(h.visible("DrawerTitle"))
 
@@ -490,7 +494,7 @@ class RuntimeSkinQA(unittest.TestCase):
                 h.call("Initialize")
                 h.snapshot_text = bad
                 h.call("RefreshSnapshot")
-                self.assertEqual(h.option("Row1Col1Text"), "35%")
+                self.assertEqual(h.option("Row1Value"), "35%")
                 self.assertIn("Leitura falhou", h.option("MeterFooterAlert") or "")
 
     def test_malformed_quota_type_does_not_crash_refresh(self):
@@ -500,14 +504,14 @@ class RuntimeSkinQA(unittest.TestCase):
         bad["data"]["quotas"] = "wrong"
         h.snapshot_text = snapshot([bad])
         h.call("RefreshSnapshot")
-        self.assertEqual(h.option("Row1Col1Text"), "35%")
+        self.assertEqual(h.option("Row1Value"), "35%")
 
     def test_null_percent_is_not_rendered_as_zero(self):
         q = quota()
         q["used_percent"] = None
         h = Harness(snapshot([provider(quotas=[q])]))
         h.call("Initialize")
-        self.assertNotEqual(h.option("Row1Col1Text"), "0%")
+        self.assertNotEqual(h.option("Row1Value"), "0%")
 
     def test_bad_v1_version_is_rejected(self):
         for version in ("1.not-a-version", 1.0):
@@ -521,8 +525,8 @@ class RuntimeSkinQA(unittest.TestCase):
         h.call("Initialize")
         h.snapshot_text = None
         h.call("RefreshSnapshot")
-        self.assertTrue(h.visible("Row1Col1Text"))
-        self.assertEqual(h.option("Row1Col1Text"), "35%")
+        self.assertTrue(h.visible("Row1Value"))
+        self.assertEqual(h.option("Row1Value"), "35%")
         self.assertIn("Leitura falhou", h.option("MeterFooterAlert") or "")
 
     def test_budget_without_matching_period_has_no_percent(self):
@@ -533,7 +537,7 @@ class RuntimeSkinQA(unittest.TestCase):
         }
         h = Harness(snapshot([provider(money=money)]))
         h.call("Initialize")
-        self.assertNotEqual(h.option("Row1Col3Text"), "62%")
+        self.assertNotEqual(h.option("Row1Value"), "62%")
 
     def test_budget_matching_period_shows_percent(self):
         money = {
@@ -544,7 +548,7 @@ class RuntimeSkinQA(unittest.TestCase):
         }
         h = Harness(snapshot([provider(money=money)]))
         h.call("Initialize")
-        self.assertEqual(h.option("Row1Col3Text"), "62%")
+        self.assertEqual(h.option("Row1Value"), "62%")
 
     def test_budget_same_id_different_end_rejected(self):
         money = {
@@ -557,7 +561,7 @@ class RuntimeSkinQA(unittest.TestCase):
         }
         h = Harness(snapshot([provider(money=money)]))
         h.call("Initialize")
-        self.assertNotEqual(h.option("Row1Col3Text"), "62%")
+        self.assertNotEqual(h.option("Row1Value"), "62%")
 
     def test_old_budget_percent_is_cleared_when_period_stops_matching(self):
         money = {
@@ -568,42 +572,46 @@ class RuntimeSkinQA(unittest.TestCase):
         }
         h = Harness(snapshot([provider(money=money)]))
         h.call("Initialize")
-        self.assertEqual(h.option("Row1Col3Text"), "62%")
+        self.assertEqual(h.option("Row1Value"), "62%")
         money["budget"]["period"] = {}
         h.snapshot_text = snapshot([provider(money=money)])
         h.call("RefreshSnapshot")
-        self.assertFalse(h.visible("Row1Col3Text"))
+        # Sem período casado a conta cai no ramo de saldo: somem o percentual e a janela MÊS.
+        self.assertNotEqual(h.option("Row1Value"), "62%")
+        self.assertFalse(h.visible("Row1Win"))
+        self.assertFalse(h.visible("Row1Bar"))
 
     def test_metered_without_budget_has_compact_money_value(self):
         money = {"currency": "USD", "balance": "4.20", "spend": []}
         h = Harness(snapshot([provider(money=money)]))
         h.call("Initialize")
-        texts = [h.option(f"Row1Col{i}Text") or "" for i in (1, 2, 3)]
-        self.assertTrue(any("4.20" in value for value in texts), texts)
+        self.assertIn("4.20", h.option("Row1Value") or "")
+        self.assertEqual(h.option("Row1Value", "W"), "105")
+        self.assertFalse(h.visible("Row1Win"))
 
     def test_error_with_cached_data_preserves_visible_quota(self):
         p = provider(quotas=[quota(pct=35)], error={"code": "network"})
         p["last_attempt_result"] = "error"
         h = Harness(snapshot([p]))
         h.call("Initialize")
-        self.assertEqual(h.option("Row1Col1Text"), "35%")
-        self.assertTrue(h.visible("Row1Col1Text"))
+        self.assertEqual(h.option("Row1Value"), "35%")
+        self.assertTrue(h.visible("Row1Value"))
 
     def test_stale_quota_has_stale_visual_state(self):
         h = Harness(snapshot([provider(quotas=[quota(pct=35)], freshness="stale")]))
         h.call("Initialize")
-        self.assertEqual(h.option("Row1Col1Text", "FontColor"), "255,255,255,150")
+        self.assertEqual(h.option("Row1Value", "FontColor"), "255,255,255,150")
 
     def test_bar_change_uses_intermediate_animation_frames(self):
         h = Harness(snapshot([provider(quotas=[quota(pct=10)])]))
         h.call("Initialize")
-        old_width = int(h.option("Row1Col1Bar", "W"))
+        old_width = int(h.option("Row1Bar", "W"))
         h.snapshot_text = snapshot([provider(quotas=[quota(pct=90)])])
         h.bangs.clear()
         h.update(205)
         widths = [int(b[3]) for b in h.bangs if len(b) >= 4 and b[:3] ==
-                  ("!SetOption", "Row1Col1Bar", "W")]
-        new_width = int(h.option("Row1Col1Bar", "W"))
+                  ("!SetOption", "Row1Bar", "W")]
+        new_width = int(h.option("Row1Bar", "W"))
         self.assertTrue(any(old_width < width < new_width for width in widths),
                         (old_width, new_width, widths))
 
@@ -619,7 +627,7 @@ class RuntimeSkinQA(unittest.TestCase):
     def test_15h_does_not_enter_5h_column(self):
         h = Harness(snapshot([provider(quotas=[quota(wid="custom_15h", label="15h", duration=None)])]))
         h.call("Initialize")
-        self.assertNotEqual(h.option("Row1Col1Text"), "35%")
+        self.assertNotEqual(h.option("Row1Value"), "35%")
         h.call("OnRowClick", 1)
         self.assertEqual(h.option("DrawerSlot1Name"), "15h")
 
@@ -670,7 +678,7 @@ class RuntimeSkinQA(unittest.TestCase):
         h = Harness(snapshot([provider(quotas=[quota()])]),
                     secondary_workarea=secondary, config_x=1400, config_y=120)
         h.call("Initialize")
-        self.assertEqual(h.height(), 186, "initial height at safe position")
+        self.assertEqual(h.height(), 182, "initial height at safe position")
 
         # 1. Move to Y=930 (150px remaining: 1080 - 930 = 150px) without refresh
         h.move_to(config_y=930)
@@ -687,9 +695,9 @@ class RuntimeSkinQA(unittest.TestCase):
         # 3. Safe return: move back to safe position (Y=120, 960px remaining) without refresh
         h.move_to(config_y=120)
         h.call("Update")
-        self.assertEqual(h.height(), 186, "full compact height restored on safe return")
+        self.assertEqual(h.height(), 182, "full compact height restored on safe return")
         self.assertEqual(h.overflowing(960), [], "no meters overflow safe return area")
-        self.assertTrue(h.visible("Row1Col1Text"), "row 1 visible on safe return")
+        self.assertTrue(h.visible("Row1Value"), "row 1 visible on safe return")
 
     def test_negative_monitor_coordinates_geometry(self):
         # Multi-monitor setup with secondary monitor to the left (negative X).
@@ -702,7 +710,7 @@ class RuntimeSkinQA(unittest.TestCase):
         h = Harness(snapshot([provider(quotas=[quota()])]),
                     monitors=monitors, config_x=-1400, config_y=120)
         h.call("Initialize")
-        self.assertEqual(h.height(), 186, "initial height on negative monitor")
+        self.assertEqual(h.height(), 182, "initial height on negative monitor")
 
         # Move to 150px remaining (Y=930) without refresh
         h.move_to(config_y=930)
@@ -719,7 +727,7 @@ class RuntimeSkinQA(unittest.TestCase):
         # Safe return on negative monitor
         h.move_to(config_y=120)
         h.call("Update")
-        self.assertEqual(h.height(), 186, "negative monitor safe return height")
+        self.assertEqual(h.height(), 182, "negative monitor safe return height")
         self.assertEqual(h.overflowing(960), [], "negative monitor safe return meters")
 
     def test_budget_matching_period_shows_specific_month_label(self):
@@ -735,9 +743,10 @@ class RuntimeSkinQA(unittest.TestCase):
         h.call("Initialize")
 
         # Compact row tooltip
-        col1_tooltip = h.option("Row1Col1Text", "ToolTipText") or ""
-        self.assertIn("Novembro", col1_tooltip, "compact col1 tooltip must mention Novembro")
-        self.assertNotIn("(mês)", col1_tooltip, "compact col1 tooltip must not show generic '(mês)'")
+        col1_tooltip = h.option("Row1Sub", "ToolTipText") or ""
+        self.assertIn("Novembro", col1_tooltip, "compact spend tooltip must mention Novembro")
+        self.assertNotIn("(mês)", col1_tooltip, "compact spend tooltip must not show generic '(mês)'")
+        self.assertIn("Novembro", h.option("Row1Value", "ToolTipText") or "")
 
         # Drawer budget detail
         h.call("OnRowClick", 1)
@@ -757,7 +766,7 @@ class RuntimeSkinQA(unittest.TestCase):
         h = Harness(snapshot([provider("api_mar", money=money)]))
         h.call("Initialize")
 
-        col1_tooltip = h.option("Row1Col1Text", "ToolTipText") or ""
+        col1_tooltip = h.option("Row1Sub", "ToolTipText") or ""
         self.assertIn("Março", col1_tooltip, "tooltip must resolve period 2026-03 to Março")
         self.assertNotIn("(mês)", col1_tooltip, "tooltip must not fall back to generic '(mês)'")
 

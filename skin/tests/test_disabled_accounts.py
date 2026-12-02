@@ -15,16 +15,16 @@ class DisabledAccountTests(unittest.TestCase):
         off["enabled"] = False
         h = Harness(self._snap([provider("codex", quotas=[quota(pct=20)]), off]))
         h.call("Initialize")
-        self.assertEqual(h.option("Row1Col1Text", "Text"), "20%")
-        self.assertFalse(h.visible("Row2Col1Text"))
+        self.assertEqual(h.option("Row1Value", "Text"), "20%")
+        self.assertFalse(h.visible("Row2Name"))
 
     def test_state_disabled_nao_aparece(self):
         off = provider("cursor", quotas=[quota(pct=50)])
         off["state"] = "disabled"
         h = Harness(self._snap([off, provider("codex", quotas=[quota(pct=20)])]))
         h.call("Initialize")
-        self.assertEqual(h.option("Row1Col1Text", "Text"), "20%")
-        self.assertFalse(h.visible("Row2Col1Text"))
+        self.assertEqual(h.option("Row1Value", "Text"), "20%")
+        self.assertFalse(h.visible("Row2Name"))
 
     def test_desativada_nao_conta_alerta(self):
         off = provider("cursor", quotas=[quota()], freshness="stale", error={"code": "x", "message": "x"})

@@ -146,6 +146,12 @@ def match_budget(money_obj):
 
     return None
 
+ROW_SLOTS = 6
+ROWS_TOP_Y = 40
+ROW_PITCH = 20
+FOOTER_BLOCK_H = 22
+
+
 def calculate_effective_geometry(work_area_h, work_area_y, skin_y):
     """
     Calcula capacidade vertical e visibilidade de cada elemento por geometria efetiva.
@@ -165,7 +171,10 @@ def calculate_effective_geometry(work_area_h, work_area_y, skin_y):
             "skin_h": 34,
             "collapsed": True
         }
-    elif available_h < 92:
+    # Proposta D: altura compacta = 40 (topo das linhas) + n * 20 (pitch) + 22 (rodapé),
+    # até 6 linhas por página (espelha CompactHeightFor/UpdateLayoutBounds em main.lua).
+    rows_fit = (available_h - ROWS_TOP_Y - FOOTER_BLOCK_H) // ROW_PITCH
+    if rows_fit < 1:
         # Cabeçalho cabe, mas nenhuma linha compacta cabe com rodapé
         return {
             "items_per_page": 0,
@@ -175,21 +184,8 @@ def calculate_effective_geometry(work_area_h, work_area_y, skin_y):
             "skin_h": 34,
             "collapsed": True
         }
-    elif available_h < 116:
-        items = 1
-        compact_h = 92
-    elif available_h < 140:
-        items = 2
-        compact_h = 116
-    elif available_h < 164:
-        items = 3
-        compact_h = 140
-    elif available_h < 186:
-        items = 4
-        compact_h = 164
-    else:
-        items = 5
-        compact_h = 186
+    items = min(ROW_SLOTS, rows_fit)
+    compact_h = ROWS_TOP_Y + items * ROW_PITCH + FOOTER_BLOCK_H
 
     free_for_drawer = available_h - compact_h - 6
     if free_for_drawer < 70:
@@ -316,21 +312,21 @@ class TestSkinLogic(unittest.TestCase):
         g_100 = calculate_effective_geometry(1080, 0, 980)
         self.assertFalse(g_100["collapsed"])
         self.assertEqual(g_100["items_per_page"], 1)
-        self.assertEqual(g_100["compact_h"], 92)
+        self.assertEqual(g_100["compact_h"], 82)
         self.assertFalse(g_100["drawer_allowed"])
         self.assertTrue(g_100["skin_h"] <= 100)
 
-        # 4. Espaço para 3 linhas sem gaveta (150 px disponível)
+        # 4. Espaço para 4 linhas sem gaveta (150 px disponível; pitch 20)
         g_150 = calculate_effective_geometry(1080, 0, 930)
-        self.assertEqual(g_150["items_per_page"], 3)
-        self.assertEqual(g_150["compact_h"], 140)
+        self.assertEqual(g_150["items_per_page"], 4)
+        self.assertEqual(g_150["compact_h"], 142)
         self.assertFalse(g_150["drawer_allowed"])
         self.assertTrue(g_150["skin_h"] <= 150)
 
         # 5. Espaço padrão com gaveta completa (1080p, Y=0)
         g_full = calculate_effective_geometry(1080, 0, 0)
-        self.assertEqual(g_full["items_per_page"], 5)
-        self.assertEqual(g_full["compact_h"], 186)
+        self.assertEqual(g_full["items_per_page"], 6)
+        self.assertEqual(g_full["compact_h"], 182)
         self.assertTrue(g_full["drawer_allowed"])
         self.assertEqual(g_full["visible_slots"], 4)
         self.assertTrue(g_full["skin_h"] <= 1080)
