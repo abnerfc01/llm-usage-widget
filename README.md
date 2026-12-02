@@ -14,7 +14,7 @@
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias%20externas-0-success?style=flat-square)
 ![Somente leitura](https://img.shields.io/badge/coleta-somente%20leitura-blue?style=flat-square&logo=shield&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-169%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
+![Testes](https://img.shields.io/badge/testes-209%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
 [![Issues](https://img.shields.io/github/issues/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget/issues)
 [![Stars](https://img.shields.io/github/stars/abnerfc01/llm-usage-widget?style=flat-square&logo=github)](https://github.com/abnerfc01/llm-usage-widget/stargazers)
 [![Tamanho do código](https://img.shields.io/github/languages/code-size/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget)
@@ -46,7 +46,7 @@ Cada linha mostra a **janela mais crítica** da conta (5H, SEMANA ou MÊS), com 
 |---|---|
 | 📊 **Cotas em tempo real** | Janela mais crítica de cada conta na linha (5 h, semana ou mês), com ritmo de consumo; todas as janelas e horários de reset na gaveta. |
 | 🧩 **Vários provedores num só widget** | Claude, Codex, Antigravity, OpenCode Go e Cursor lado a lado, na ordem que você escolher. |
-| 👥 **Múltiplas contas Antigravity** | Acompanhe mais de uma conta Antigravity ao mesmo tempo, cada uma com nome próprio. |
+| 👥 **Múltiplas contas Antigravity** | Acompanhe mais de uma conta Antigravity ao mesmo tempo, cada uma com nome próprio, por credencial local ou pela ferramenta opcional `agm` (risco aceito pelo usuário). |
 | 🎛️ **Configuração por menu** | Ative, desative, oculte, reordene, renomeie, adicione e **remova** contas sem editar JSON. |
 | 🔒 **Somente leitura** | Nunca renova tokens, nunca gera uso pago e nunca grava segredos no disco ou no repositório. |
 | 🛡️ **Isolamento por provedor** | Cada coleta roda em processo separado com timeout; a falha de um serviço não derruba os outros. |
@@ -97,10 +97,12 @@ Dê dois cliques em **`Configurar-provedores.cmd`** (ou rode `py -3 scripts/conf
 | `1` Listar | Mostra contas, estado (ativa/desativada), visibilidade, ordem e intervalo. |
 | `2` Configurar conta | Ativar/desativar, mostrar/ocultar, intervalo, ordem, nome, credencial, orçamento e **remover**. |
 | `3` Adicionar conta | Cria uma conta nova (desativada até o plugin ser implementado). |
-| `4` Adicionar conta Antigravity | Cria `antigravity_2`, `antigravity_3`… já ativas, apontando para outra fonte de credencial. |
+| `4` Adicionar conta Antigravity | Cria `antigravity_2`, `antigravity_3`… já ativas, apontando para outra fonte de credencial (alvo do Windows ou arquivo). |
+| `5` Adicionar conta Antigravity via `agm` | Cria uma conta que lê as cotas pelo comando somente leitura `agm json`. Veja o aviso de risco abaixo. |
 
 - **Desativar** uma conta a esconde da tela e interrompe a coleta; **remover** apaga a entrada da configuração.
 - Passo a passo e limites do uso de várias contas Antigravity: **[docs/multi-conta-antigravity.md](docs/multi-conta-antigravity.md)**.
+- Integração opcional com a ferramenta de terceiros `agm`: **[docs/agm-integracao.md](docs/agm-integracao.md)**. Ela foi auditada ([relatório](docs/auditoria-agm.md)) e tem ressalvas de segurança: o uso é opcional e por conta e risco do usuário.
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -140,12 +142,12 @@ pip install lupa                                   # necessário só para os tes
 python -m unittest discover -s tests -t .          # coletor
 python -m unittest skin.tests.test_skin_logic skin.tests.test_live_geometry skin.tests.test_model_only `
     skin.tests.test_layout_margens skin.tests.test_disabled_accounts skin.tests.test_icon_fallback `
-    skin.tests.test_janela_critica skin.tests.runtime_qa   # skin
+    skin.tests.test_janela_critica skin.tests.test_janela_generica skin.tests.runtime_qa   # skin
 ```
 
 ## 🗺️ Documentação
 
-[Manual de uso](MANUAL.md) · [Contrato do coletor](docs/contrato-coletor-proposta.md) · [Múltiplas contas Antigravity](docs/multi-conta-antigravity.md) · [Integração Antigravity](docs/antigravity-integracao.md) · [Design](design/design-spec.md) · [Kanban](KANBAN.md)
+[Manual de uso](MANUAL.md) · [Contrato do coletor](docs/contrato-coletor-proposta.md) · [Múltiplas contas Antigravity](docs/multi-conta-antigravity.md) · [Integração Antigravity](docs/antigravity-integracao.md) · [Integração `agm`](docs/agm-integracao.md) · [Auditoria do `agm`](docs/auditoria-agm.md) · [Design](design/design-spec.md) · [Kanban](KANBAN.md)
 
 ## 📌 Status
 
