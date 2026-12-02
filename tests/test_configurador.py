@@ -27,3 +27,33 @@ class ConfiguradorTest(unittest.TestCase):
     def test_remover_inexistente_levanta(self):
         c=carregar(Path(tempfile.gettempdir())/'ausente_cfg')
         with self.assertRaises(ValueError): remover(c,'nao_existe')
+
+
+class AntigravityMultiContaTest(unittest.TestCase):
+    def test_adicionar_antigravity_gera_ids_sequenciais(self):
+        from scripts.configurar_provedores import adicionar_antigravity
+        with tempfile.TemporaryDirectory() as d:
+            c=carregar(Path(d)/'ausente')
+            a=adicionar_antigravity(c,'Antigravity — Trabalho',wincred_target='gemini:antigravity-trabalho')
+            b=adicionar_antigravity(c,'Antigravity — Pessoal',credentials_path=str(Path(d)/'cred.json'))
+            self.assertEqual((a['id'],b['id']),('antigravity_2','antigravity_3'))
+            self.assertEqual(a['plugin'],'antigravity'); self.assertEqual(a['kind'],'quota')
+            self.assertTrue(a['enabled'] and a['visible'])
+            self.assertEqual(a['wincred_target'],'gemini:antigravity-trabalho'); self.assertNotIn('credentials_path',a)
+            self.assertIn('credentials_path',b); self.assertNotIn('wincred_target',b)
+            self.assertEqual(b['order'],a['order']+10)
+            p=Path(d)/'config.json'; salvar(p,c); self.assertEqual(len(carregar(p)['providers']),len(c['providers']))
+    def test_adicionar_antigravity_pula_id_usado_e_valida(self):
+        from scripts.configurar_provedores import adicionar_antigravity
+        c=carregar(Path('/nao/existe'))
+        c['providers'].append({'id':'antigravity_2','plugin':'antigravity','order':5})
+        self.assertEqual(adicionar_antigravity(c,'X',wincred_target='alvo')['id'],'antigravity_3')
+        for kw in ({'wincred_target':'a/b'},{'wincred_target':'x'*129},{},{'wincred_target':'a','credentials_path':'b'}):
+            with self.assertRaises(ValueError): adicionar_antigravity(c,'Y',**kw)
+        with self.assertRaises(ValueError): adicionar_antigravity(c,'  ',wincred_target='a')
+    def test_definir_fonte_antigravity(self):
+        from scripts.configurar_provedores import adicionar_antigravity, definir_fonte_antigravity
+        c=carregar(Path('/nao/existe')); a=adicionar_antigravity(c,'X',wincred_target='alvo')
+        definir_fonte_antigravity(a,credentials_path='C:/x.json'); self.assertNotIn('wincred_target',a); self.assertEqual(a['credentials_path'],'C:/x.json')
+        definir_fonte_antigravity(a); self.assertNotIn('credentials_path',a)
+        with self.assertRaises(ValueError): definir_fonte_antigravity(next(p for p in c['providers'] if p['id']=='codex'),wincred_target='a')

@@ -148,6 +148,12 @@ def origin_signature(cfg: Dict[str, Any]) -> str:
         str(cfg.get("credentials_path") or ""),
         str(cfg.get("credential_source") or ""),
     ]
+    # Multi-account: accounts sharing one plugin must not share cache identity.
+    if cfg.get("plugin") and cfg.get("id"):
+        parts.append(f"id={cfg['id']}")
+    for key in ("wincred_target", "antigravity_credentials_path"):
+        if cfg.get(key):
+            parts.append(f"{key}={cfg[key]}")
     h = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16]
     return h
 
