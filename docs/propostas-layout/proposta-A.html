@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposta A — Colunas dinâmicas</title><style>
+:root{--page:#15181c;--panel:#1c2026;--ink:#e8eaed;--muted:#9aa3ad;--line:#2c323a;--accent:#8CBEFF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+h3{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+p,li{color:#cfd4da;max-width:860px}code{background:#262b33;padding:1px 4px;border-radius:3px;font-size:12.5px}
+.lead{color:var(--muted);margin:0 0 16px}
+.bar{display:flex;gap:8px;align-items:center;margin:8px 0 16px;flex-wrap:wrap}
+.bar button{background:#262b33;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:3px 10px;cursor:pointer;font:inherit;font-size:13px}
+.bar button.on{border-color:var(--accent);color:var(--accent)}
+.grid{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.panel .cap{font-size:12px;color:var(--muted);margin-top:8px;max-width:600px}
+/* desktop escuro atrás do widget */
+.desk{background:#23272d;padding:10px;border-radius:4px;display:inline-block}
+.zoomwrap{zoom:var(--z,2)}
+/* widget (reprodução das métricas do skin) */
+.w{position:relative;background:rgba(0,0,0,.784);border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.086);
+   font-family:"Trebuchet MS",Tahoma,sans-serif;overflow:hidden;image-rendering:auto}
+.w .t{position:absolute;white-space:nowrap;pointer-events:none;text-shadow:1px 1px 0 rgba(0,0,0,.08)}
+.w .t.clip{overflow:hidden;text-overflow:ellipsis}
+.w .r{position:absolute}
+.w .hit{position:absolute;cursor:pointer}
+.w .dash{background-image:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px)!important;background-color:transparent!important}
+.w img{position:absolute;width:12px;height:12px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#20252c;color:#dfe3e8}
+td.good{color:#5CC88C}td.mid{color:#EBAA00}td.bad{color:#FF766E}
+.rec{border-left:3px solid #5CC88C;background:#1a2620;padding:10px 14px;border-radius:4px}
+.legend span{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}
+@media (max-width:700px){.zoomwrap{zoom:1!important}}
+</style></head>
+<body><main>
+<h1>Proposta A — Colunas dinâmicas</h1><p class='lead'>A coluna MÊS só existe quando alguma conta da <b>página</b> tem janela mensal. Sem ela, as duas colunas restantes ficam mais largas (45 px) e o nome ganha 35 px (W=135).</p>
+<div class="bar"><span style="color:var(--muted);font-size:13px">Escala:</span>
+<button data-z="1" onclick="setZoom(1)">100% (pixel real)</button><button data-z="2" class="on" onclick="setZoom(2)">200%</button>
+<span style="color:var(--muted);font-size:12px">· passe o mouse numa linha para ver a dica (hitbox da gaveta)</span></div>
+<div class="grid">
+<div class="panel"><h3>ATUAL — referência</h3><div id="ref"></div><div class="cap">Tela atual (referência), mesmos dados.</div></div>
+<div class="panel"><h3>Cenário 1 — exemplo atual</h3><div id="s1"></div><div class="cap">OpenCode Go está visível, então a coluna MÊS continua aparecendo: <b>visual idêntico ao atual</b>. Esta proposta não resolve o caso relatado.</div></div>
+<div class="panel"><h3>Cenário 1 sem OpenCode Go (página sem mensal)</h3><div id="s1b"></div><div class="cap">Modo de 2 colunas: 5H X=175..220, SEMANA X=225..270 (W=45); nome X=35, W=135.</div></div>
+<div class="panel"><h3>Cenário 2 — página 1/2</h3><div id="s2a"></div><div class="cap">Página com OpenCode Go → 3 colunas.</div></div>
+<div class="panel"><h3>Cenário 2 — página 2/2</h3><div id="s2b"></div><div class="cap">Página só com Cursor → 2 colunas. A grade <b>muda ao paginar</b> (salto visual).</div></div>
+<div class="panel"><h3>Casos de borda</h3><div id="e"></div><div class="cap">Há contas mensais (API com orçamento, Copilot) → 3 colunas.</div></div>
+</div>
+<h2>Geometria (px, escala 100%)</h2><table><tr><th>Elemento</th><th>Atual</th><th>Proposta</th></tr><tr><td>Nome</td><td>X=35 W=100</td><td>X=35 W=135 (sem MÊS)</td></tr><tr><td>5H</td><td>barra 140..180, texto à dir. 180</td><td>barra 175..220, texto 220</td></tr><tr><td>SEMANA</td><td>185..225</td><td>225..270</td></tr><tr><td>MÊS</td><td>230..270</td><td>oculta</td></tr></table>
+<h2>Implementação no Rainmeter</h2><ul><li>Lua decide o modo (por página ou pelo conjunto inteiro de contas) e aplica <code>!SetOption X/W</code> em <code>MeterCol*</code>, <code>RowNName</code> e <code>RowNCol1/2 Text/Track/Bar</code> (5 linhas × 7 meters) + oculta <code>RowNCol3</code>.</li>
+<li>Para evitar salto ao paginar, a decisão deveria ser pelo <b>conjunto inteiro</b> — e aí, com OpenCode Go habilitado, nunca há ganho.</li>
+<li>Testes de geometria (<code>test_layout_margens.py</code>, <code>test_live_geometry.py</code>) precisam aceitar dois modos.</li></ul>
+<h2>Prós e contras</h2><ul><li><b>Prós:</b> Mantém o layout atual intacto quando há mensal; esforço baixo/médio.</li><li><b>Contras:</b> No exemplo real (OpenCode Go habilitado) o ganho é 0 px. Se decidido por página, a grade salta entre páginas.</li></ul>
+<p class='lead'>Reprodução em HTML com as métricas de <code>Variables.inc</code>/<code>Styles.inc</code>/<code>LLMUsage.ini</code> (Trebuchet MS 8/7/10 pt, paleta semafórica de 5 níveis, cor de estado #8CBEFF). A renderização de fonte do navegador difere levemente da GDI+ do Rainmeter (±1–2 px de largura).</p>
+</main>
+<script>
+const ICON = {"antigravity": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAaElEQVR4nGNgGGygbumPD6SoZ6KdUwajBXXQ4CElmAaXD4a2BXVo4U5sPNDcB4z4JElJLU3RHAJEWUBqTiVkGSO1DMUF6OMDusYBKZY14TB0cGa0JjTXEuN6kiwgFwx9C0gGdSOuTgYA1sQrXAO7X74AAAAASUVORK5CYII=", "claude": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAdklEQVR4nGNgGHHgZnn4B1LUM9HOKWRYcBPqelJ8MXh8cBPN1cT6YnD44CYO1xLjC5r7gBGfJCmpRb1zpQBRFpCakQhZxkhNg7FZRD8f0C0OSLVIHYfBgyujqeNwJSHXE20BJYBoC9TRXEuM60myYORWmQy0BgA6JTJ952ayBwAAAABJRU5ErkJggg==", "codex": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAnUlEQVR4nO1VwQ3AIAhE0wFY0FkaZ+mCjNBXE0MOQW3Tj/dq6MHBUS3Rxt9IUSJfp+iYlMrLAgwKjwjlaHEpldtC7XOkCVgcJaK4xTUneMgRj1seEglbNMvLXvfsiHj8o5esk9BiPRu7FllCOr4ssIKQABt2RD4CeJJ7VrCzVN2EO4E4Pr+y5BWkkbuIlEXo/ZCAFpmx6fP/wQZ5uAGSKXDpu/5A8gAAAABJRU5ErkJggg==", "cursor": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAApklEQVR4nOVVMRKAIAyrnrsO/P+FGfQHHgN3iKUloItm7JUk5UIR+R2AY2f6pxHiENZtWAAZcU5Yq1OIJN6VeD2XCWJjdMO6g9F/E2CIS2jnZ6uZTYwGVSCqJwdoELHMVCdIQuIQpHpuKsfiuQuKCBMEV8ATEgfmFVloTVm3QCs+KoDOBwblnLpNrQhCSVD3itEeWFmjtmnLNCA/ntd/NGHx1JZ9DCfa+6NparTBTwAAAABJRU5ErkJggg==", "default": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAYElEQVR4nGNgGAXUBv///19FinomqruAEgv+Q11Pii8Glw+GtgX/0cKd2HiguQ8Y8UmSkloYGRnDCFpAaiYixkL6+oBUyxhxGDo4kykjmmuJcT1JFpALhr4FQ7/CGfoAAJh5JruGkpdEAAAAAElFTkSuQmCC", "opencode": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAoklEQVR4nOWVOxKAIAxEA5Wlx0nvue1zHEtLx06ZwG4GGAtTMmHfhk8i8rvQ/Twi+alH2LZl7QboQ/gpWFsPxS2CjgTluBVE3Wkj/wXoLVud/dlLLMWVfDmeKRfgiWsFguAQ0HKH4BCA3DH3lBkBC74kGsAcQWkmBEDOGXAe0YusYQQCDIigKjPj1shf7VU5vRd9001HzoMkkyeaRCM6k6fHBaEAhL7MYerKAAAAAElFTkSuQmCC"};
+const COL = {track:'rgba(255,255,255,.059)', sep:'rgba(255,255,255,.059)', hover:'rgba(255,255,255,.039)',
+  main:'rgba(255,255,255,.804)', sub:'rgba(255,255,255,.588)', header:'rgba(0,0,0,.157)', state:'#8CBEFF'};
+const LV = ['#5CC88C','#BED246','#EBAA00','#FF8732','#FF766E'];
+const lv = p => p<25?0:p<50?1:p<75?2:p<90?3:4;
+const LH = {7:12, 8:14, 9:15, 10:17};
+const WIN = {h5:'5H', week:'SEMANA', month:'MÊS'};
+
+function Widget(w){
+  const el = document.createElement('div'); el.className='w'; el.style.width = w+'px';
+  const W = {el, w,
+    t(x,y,parts,o={}){
+      const d=document.createElement('div'); d.className='t';
+      const size=o.size||8; d.style.fontSize=size+'pt'; d.style.lineHeight=LH[size]+'px';
+      d.style.top=y+'px'; d.style.color=o.color||COL.main; d.style.fontWeight=(o.bold===false)?'normal':'bold';
+      const a=o.align||'l';
+      if(o.clip){ d.classList.add('clip'); if(a==='r'){d.style.left=(x-o.clip)+'px';d.style.textAlign='right';} else d.style.left=x+'px'; d.style.width=o.clip+'px'; }
+      else if(a==='l') d.style.left=x+'px';
+      else if(a==='r'){ d.style.left=(x-400)+'px'; d.style.width='400px'; d.style.textAlign='right'; }
+      else { d.style.left=(x-200)+'px'; d.style.width='400px'; d.style.textAlign='center'; }
+      (Array.isArray(parts)?parts:[parts]).forEach(p=>{ const s=document.createElement('span');
+        if(typeof p==='string') s.textContent=p; else { s.textContent=p.s; if(p.size) s.style.fontSize=p.size+'pt';
+          if(p.color) s.style.color=p.color; if(p.bold!==undefined) s.style.fontWeight=p.bold?'bold':'normal'; }
+        d.appendChild(s); });
+      el.appendChild(d); return d; },
+    r(x,y,ww,h,c){ const d=document.createElement('div'); d.className='r'; Object.assign(d.style,{left:x+'px',top:y+'px',width:ww+'px',height:h+'px',background:c}); el.appendChild(d); return d; },
+    i(x,y,src){ const m=document.createElement('img'); m.src=src; m.alt=''; m.style.left=x+'px'; m.style.top=y+'px'; el.appendChild(m); return m; },
+    hit(x,y,ww,h,title){ const d=document.createElement('div'); d.className='hit'; Object.assign(d.style,{left:x+'px',top:y+'px',width:ww+'px',height:h+'px'}); d.title=title; el.appendChild(d); }
+  };
+  return W;
+}
+
+function frame(W,o){
+  W.r(0,0,W.w,34,COL.header);
+  W.t(W.w/2,10,'USO DE IA',{size:10,align:'c'});
+  W.t(W.w-70,10,'‹',{size:9,bold:false});
+  W.t(W.w-45,11,(o.page||1)+' / '+(o.pages||1),{size:7,bold:false,color:COL.sub,align:'c'});
+  W.t(W.w-25,10,'›',{size:9,bold:false});
+}
+function footer(W,y,o){
+  W.r(20,y,W.w-40,1,COL.sep);
+  W.t(20,y+4,'Instantâneo: '+(o.snap||'21:05'),{size:7,bold:false,color:COL.sub});
+  const n=o.alerts; if(n) W.t(W.w-20,y+4,n+(n===1?' alerta':' alertas'),{size:7,bold:false,color:COL.state,align:'r'});
+  W.el.style.height=(y+21)+'px';
+}
+function tipOf(a){
+  if(a.error) return a.name+' — '+a.error;
+  return a.name+' — '+['h5','week','month'].filter(k=>a[k]).map(k=>WIN[k]+' '+a[k].p+'%'+(a[k].tight?' (modelo)':'')).join(' · ')+(a.money?' · '+a.money:'');
+}
+function rowBase(W,a,T,h,dy=0){
+  if(a.hover||a.pinned){ W.r(0,T-3,W.w,h,COL.hover); W.r(13,T+4+dy-3,2,14,a.pinned?'rgba(255,255,255,.804)':'rgba(255,255,255,.431)'); }
+  W.i(20,T+1+dy, ICON[a.icon]||ICON.default);
+  W.hit(0,T-3,W.w,h,tipOf(a)+'\n(passe o mouse: gaveta · clique: fixar)');
+}
+function nameParts(a){
+  const p=[{s:a.name}]; if(a.extra) p.push({s:' +'+a.extra,size:7,color:COL.sub,bold:false});
+  if(a.stale) p.push({s:' · '+a.stale,size:7,color:COL.sub,bold:false}); return p;
+}
+function valParts(q,stale){ const c=stale?COL.sub:LV[lv(q.p)]; const p=[{s:q.p+'%',color:c}]; if(q.tight) p.push({s:'•',color:c}); return p; }
+function bar(W,x,y,w,h,q,stale,pace){
+  W.r(x,y,w,h,COL.track);
+  const f=q.p>0?Math.max(1,Math.round(w*Math.min(q.p,100)/100)):0;
+  const b=W.r(x,y,f,h,stale?COL.sub:LV[lv(q.p)]); if(stale){ b.style.color=COL.sub; b.classList.add('dash'); }
+  if(pace && q.pace!=null && !stale) W.r(x+Math.round(w*q.pace),y-2,1,h+4,'rgba(255,255,255,.804)');
+}
+function cell(W,q,bx,bw,tx,T,stale,pace){ if(!q) return; W.t(tx,T,valParts(q,stale),{align:'r'}); bar(W,bx,T+14,bw,2,q,stale,pace); }
+function err(W,a,T){ W.t(W.w-20,T,'! '+a.error,{size:7,bold:false,color:COL.state,align:'r'}); }
+
+/* ---------- ATUAL (referência) ---------- */
+function L_ref(W,accs,o){
+  frame(W,o);
+  [['5H',180],['SEMANA',225],['MÊS',270]].forEach(([s,x])=>W.t(x,38,s,{size:7,color:COL.sub,align:'r'}));
+  accs.forEach((a,i)=>{ const T=54+22*i; rowBase(W,a,T,22);
+    W.t(35,T,nameParts(a),{clip:100});
+    if(a.error) return err(W,a,T);
+    if(a.money && !a.month) return W.t(270,T,a.money,{align:'r'});
+    if(a.money){ W.t(225,T+1,a.money,{size:7,bold:false,color:COL.sub,align:'r'}); }
+    cell(W,a.h5,140,40,180,T,a.stale); cell(W,a.week,185,40,225,T,a.stale); cell(W,a.month,230,40,270,T,a.stale);
+  });
+  footer(W,55+22*accs.length,o);
+}
+
+/* ---------- A: colunas dinâmicas ---------- */
+function L_A(W,accs,o){
+  const three = o.cols3!==undefined ? o.cols3 : accs.some(a=>a.month);
+  if(three) return L_ref(W,accs,o);
+  frame(W,o);
+  [['5H',220],['SEMANA',270]].forEach(([s,x])=>W.t(x,38,s,{size:7,color:COL.sub,align:'r'}));
+  accs.forEach((a,i)=>{ const T=54+22*i; rowBase(W,a,T,22);
+    W.t(35,T,nameParts(a),{clip:135});
+    if(a.error) return err(W,a,T);
+    if(a.money) return W.t(270,T,a.money,{align:'r'});
+    cell(W,a.h5,175,45,220,T,a.stale); cell(W,a.week,225,45,270,T,a.stale);
+  });
+  footer(W,55+22*accs.length,o);
+}
+
+/* ---------- B: 2 colunas fixas + selo mensal na linha ---------- */
+function L_B(W,accs,o){
+  frame(W,o);
+  [['5H',220],['SEMANA',270]].forEach(([s,x])=>W.t(x,38,s,{size:7,color:COL.sub,align:'r'}));
+  accs.forEach((a,i)=>{ const T=54+22*i; rowBase(W,a,T,22);
+    const chip = a.month && !a.error;
+    W.t(35,T,nameParts(a),{clip: chip?86:135});
+    if(a.error) return err(W,a,T);
+    if(chip){ // selo: "MÊS 88%" alinhado à direita em X=168, barra 2px sob o valor
+      W.t(168,T,[{s:'MÊS ',size:7,color:COL.sub,bold:false}].concat(valParts(a.month,a.stale)),{align:'r'});
+      bar(W,144,T+14,24,2,a.month,a.stale);
+    }
+    if(a.money && !a.month) return W.t(270,T,a.money,{align:'r'});
+    if(a.money){ W.t(270,T+1,a.money,{size:7,bold:false,color:COL.sub,align:'r'}); return; }
+    cell(W,a.h5,175,45,220,T,a.stale); cell(W,a.week,225,45,270,T,a.stale);
+  });
+  footer(W,55+22*accs.length,o);
+}
+
+/* ---------- C: mini-barras empilhadas (altura em vez de largura) ---------- */
+function L_C(W,accs,o){
+  frame(W,o);
+  let T=40; const LP=12;
+  accs.forEach((a,i)=>{
+    const lines=[];
+    if(!a.error){ if(a.money && !a.month) lines.push({money:a.money});
+      ['h5','week','month'].forEach(k=>{ if(a[k]) lines.push({k,q:a[k]}); });
+      if(a.money && a.month) lines.push({moneySub:a.money}); }
+    const n=Math.max(2,lines.length), h=n*LP+4, nameY=T+Math.round((h-4-14)/2);
+    if(a.hover||a.pinned){ W.r(0,T-2,W.w,h,COL.hover); W.r(13,nameY,2,14,a.pinned?'rgba(255,255,255,.804)':'rgba(255,255,255,.431)'); }
+    W.i(20,nameY+1,ICON[a.icon]||ICON.default); W.hit(0,T-2,W.w,h,tipOf(a));
+    W.t(35,nameY,nameParts(a),{clip:100});
+    if(a.error) err(W,a,nameY);
+    else if(lines[0] && lines[0].money) W.t(270,nameY,a.money,{align:'r'});
+    else { const off = lines.length===1 ? Math.round(LP/2) : 0;
+      lines.forEach((ln,j)=>{ const y=T+off+j*LP;
+        if(ln.moneySub) return W.t(270,y,ln.moneySub,{size:7,bold:false,color:COL.sub,align:'r'});
+        W.t(140,y+1,{h5:'5H',week:'SEM',month:'MÊS'}[ln.k],{size:7,color:COL.sub});
+        bar(W,162,y+6,70,2,ln.q,a.stale,true);
+        W.t(270,y-1,valParts(ln.q,a.stale),{align:'r'});
+      }); }
+    T+=h; if(i<accs.length-1) W.r(35,T-2,235,1,'rgba(255,255,255,.035)');
+  });
+  footer(W,T+2,o);
+}
+
+/* ---------- D: janela crítica + pontos das demais ---------- */
+function L_D(W,accs,o){
+  frame(W,o);
+  const P=20;
+  accs.forEach((a,i)=>{ const T=40+P*i;
+    if(a.hover||a.pinned){ W.r(0,T-3,W.w,P,COL.hover); W.r(13,T+1,2,14,a.pinned?'rgba(255,255,255,.804)':'rgba(255,255,255,.431)'); }
+    W.i(20,T+1,ICON[a.icon]||ICON.default); W.hit(0,T-3,W.w,P,tipOf(a));
+    W.t(35,T,nameParts(a),{clip:125});
+    if(a.error) return err(W,a,T);
+    const ks=['h5','week','month'].filter(k=>a[k]);
+    if(!ks.length){ if(a.money) W.t(270,T,a.money,{align:'r'}); return; }
+    const order={h5:0,week:1,month:2};
+    const main=ks.slice().sort((x,y)=>(a[y].p-a[x].p)||(order[y]-order[x]))[0];
+    W.t(165,T+2,WIN[main],{size:7,color:COL.sub});
+    ks.filter(k=>k!==main).forEach((k,j)=>{ W.r(203+j*7,T+6,4,4,a.stale?COL.sub:LV[lv(a[k].p)]); });
+    W.t(270,T,valParts(a[main],a.stale),{align:'r'});
+    bar(W,165,T+14,105,2,a[main],a.stale,true);
+  });
+  footer(W,41+P*accs.length,o);
+}
+
+/* ---------- dados ---------- */
+const S1 = [
+  {name:'Antigravity',icon:'antigravity',h5:{p:85,tight:true,pace:.62},week:{p:100,tight:true,pace:.71}},
+  {name:'OpenCode Go',icon:'opencode',h5:{p:100,pace:.80},week:{p:72,pace:.55},month:{p:88,pace:.74}},
+  {name:'Claude',icon:'claude',h5:{p:35,pace:.40},week:{p:15,pace:.20}},
+  {name:'Codex',icon:'codex',h5:{p:100,pace:.90},week:{p:40,pace:.35}},
+  {name:'Cursor',icon:'cursor',error:'Login expirado'}];
+const S2 = [
+  {name:'Antigravity — Pessoal',icon:'antigravity',h5:{p:42,pace:.30},week:{p:63,pace:.58}},
+  {name:'Antigravity — Trabalho',icon:'antigravity',h5:{p:85,tight:true,pace:.62},week:{p:100,tight:true,pace:.71},hover:true},
+  {name:'OpenCode Go',icon:'opencode',h5:{p:100,pace:.80},week:{p:72,pace:.55},month:{p:88,pace:.74}},
+  {name:'Claude',icon:'claude',h5:{p:35,pace:.40},week:{p:15,pace:.20}},
+  {name:'Codex',icon:'codex',h5:{p:100,pace:.90},week:{p:40,pace:.35}},
+  {name:'Cursor',icon:'cursor',error:'Login expirado'}];
+const S1noMonth = S1.filter(a=>!a.month);
+const EDGE = [
+  {name:'Anthropic API',icon:'default',money:'US$ 12,40 de 20',month:{p:62,pace:.48}},
+  {name:'OpenRouter',icon:'default',money:'US$ 4,20 restantes'},
+  {name:'GitHub Copilot',icon:'default',month:{p:46,pace:.50}},
+  {name:'Claude',icon:'claude',extra:1,h5:{p:35,pace:.40},week:{p:15,pace:.2}},
+  {name:'Codex',icon:'codex',stale:'3 h',h5:{p:60},week:{p:30}}];
+
+function mount(id,layout,w,accs,o){
+  const W=Widget(w); layout(W,accs,o||{});
+  const z=document.createElement('div'); z.className='zoomwrap';
+  const d=document.createElement('div'); d.className='desk'; d.appendChild(W.el); z.appendChild(d);
+  document.getElementById(id).appendChild(z);
+}
+function setZoom(z){ z=+z; document.documentElement.style.setProperty('--z',z);
+  document.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',b.dataset.z==String(z))); }
+
+mount('ref',L_ref,290,S1,{alerts:1});
+mount('s1',L_A,290,S1,{"alerts": 1});
+mount('s1b',L_A,290,S1noMonth,{"alerts": 1});
+mount('s2a',L_A,290,S2.slice(0,5),{"alerts": 1, "page": 1, "pages": 2});
+mount('s2b',L_A,290,S2.slice(5),{"alerts": 1, "page": 2, "pages": 2});
+mount('e',L_A,290,EDGE,{"alerts": 1});
+setZoom(new URLSearchParams(location.search).get('z')||2);
+</script></body></html>
