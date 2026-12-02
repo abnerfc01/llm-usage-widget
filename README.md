@@ -14,7 +14,7 @@
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias%20externas-0-success?style=flat-square)
 ![Somente leitura](https://img.shields.io/badge/coleta-somente%20leitura-blue?style=flat-square&logo=shield&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-209%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
+![Testes](https://img.shields.io/badge/testes-230%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
 [![Issues](https://img.shields.io/github/issues/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget/issues)
 [![Stars](https://img.shields.io/github/stars/abnerfc01/llm-usage-widget?style=flat-square&logo=github)](https://github.com/abnerfc01/llm-usage-widget/stargazers)
 [![Tamanho do código](https://img.shields.io/github/languages/code-size/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget)
@@ -98,7 +98,7 @@ Dê dois cliques em **`Configurar-provedores.cmd`** (ou rode `py -3 scripts/conf
 | `2` Configurar conta | Ativar/desativar, mostrar/ocultar, intervalo, ordem, nome, credencial, orçamento e **remover**. |
 | `3` Adicionar conta | Cria uma conta nova (desativada até o plugin ser implementado). |
 | `4` Adicionar conta Antigravity | Cria `antigravity_2`, `antigravity_3`… já ativas, apontando para outra fonte de credencial (alvo do Windows ou arquivo). |
-| `5` Adicionar conta Antigravity via `agm` | Cria uma conta que lê as cotas pelo comando somente leitura `agm json`. Veja o aviso de risco abaixo. |
+| `5` Adicionar conta Antigravity via `agm` | Fluxo guiado: confere o `agm.exe`, faz o login da conta (abre o navegador), lista as contas já logadas e cria o provedor. Lê as cotas pelo comando somente leitura `agm json`. Veja o aviso de risco abaixo. |
 
 - **Desativar** uma conta a esconde da tela e interrompe a coleta; **remover** apaga a entrada da configuração.
 - Passo a passo e limites do uso de várias contas Antigravity: **[docs/multi-conta-antigravity.md](docs/multi-conta-antigravity.md)**.
