@@ -22,7 +22,7 @@ from skin.tests.runtime_qa import (
 VARIABLES = INI.parent / "@Resources" / "Variables.inc"
 
 
-def measure_trebuchet_bold_8pt(text: str) -> int:
+def measure_trebuchet(text: str, size_pt: int = 8, bold: bool = True) -> int:
     gdi32 = ctypes.windll.gdi32
     user32 = ctypes.windll.user32
 
@@ -31,8 +31,8 @@ def measure_trebuchet_bold_8pt(text: str) -> int:
 
     hdc = user32.GetDC(0)
     logpixelsy = gdi32.GetDeviceCaps(hdc, 90)
-    height = -int(round(8 * logpixelsy / 72.0))
-    hfont = gdi32.CreateFontW(height, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Trebuchet MS")
+    height = -int(round(size_pt * logpixelsy / 72.0))
+    hfont = gdi32.CreateFontW(height, 0, 0, 0, 700 if bold else 400, 0, 0, 0, 0, 0, 0, 0, 0, "Trebuchet MS")
     old = gdi32.SelectObject(hdc, hfont)
     sz = SIZE()
     gdi32.GetTextExtentPoint32W(hdc, text, len(text), ctypes.byref(sz))
@@ -40,6 +40,10 @@ def measure_trebuchet_bold_8pt(text: str) -> int:
     gdi32.DeleteObject(hfont)
     user32.ReleaseDC(0, hdc)
     return int(sz.cx)
+
+
+def measure_trebuchet_bold_8pt(text: str) -> int:
+    return measure_trebuchet(text, 8, True)
 
 
 class LayoutMargensTests(unittest.TestCase):
@@ -53,13 +57,19 @@ class LayoutMargensTests(unittest.TestCase):
         vars_text = read_source(VARIABLES)
         self.assertIn("SkinWidth=290", vars_text)
 
+        # Proposta D: nome ganha +25 px (W=125); uma única célula de janela crítica
+        # (rótulo/trilha em X=165, W=105; valor à direita em X=270) substitui as 3 colunas.
         self.assertEqual(METERS["Row1Icon"]["X"], "20")
         self.assertEqual(METERS["Row1Name"]["X"], "35")
-        self.assertEqual(METERS["Row1Name"]["W"], "100")
-        self.assertEqual(METERS["Row1Col1Text"]["X"], "180")
-        self.assertEqual(METERS["Row1Col2Text"]["X"], "225")
-        self.assertEqual(METERS["Row1Col3Text"]["X"], "270")
+        self.assertEqual(METERS["Row1Name"]["W"], "125")
+        self.assertEqual(METERS["Row1Win"]["X"], "165")
+        self.assertEqual(METERS["Row1Track"]["X"], "165")
+        self.assertEqual(METERS["Row1Track"]["W"], "105")
+        self.assertEqual(METERS["Row1Value"]["X"], "270")
         self.assertEqual(METERS["Row1ErrorText"]["X"], "270")
+        self.assertEqual(METERS["Row1ErrorText"]["W"], "105")
+        for legacy in ("MeterCol5H", "MeterColWeek", "MeterColMonth", "Row1Col1Text", "Row1Col3Bar"):
+            self.assertNotIn(legacy, METERS, f"{legacy} (layout de 3 colunas) deveria ter sido removido")
         self.assertEqual(METERS["FooterSeparator"]["X"], "20")
         self.assertEqual(METERS["FooterSeparator"]["W"], "250")
         self.assertEqual(METERS["MeterFooterSnapshot"]["X"], "20")
@@ -74,19 +84,31 @@ class LayoutMargensTests(unittest.TestCase):
             self.assertEqual(reset["ClipString"], "2")
 
         name_box_w = int(METERS["Row1Name"]["W"])
-        for account_name in ("Claude", "Codex", "Antigravity", "OpenCode Go", "OpenCode Zen", "Cursor", "Anthropic API", "GitHub Copilot"):
+        name_right = int(METERS["Row1Name"]["X"]) + name_box_w
+        self.assertLess(name_right, int(METERS["Row1Win"]["X"]), "nome não pode encostar no rótulo da janela")
+        for account_name in ("Claude", "Codex", "Antigravity", "OpenCode Go", "OpenCode Zen", "Cursor", "Anthropic API", "GitHub Copilot",
+                             "Antigravity — Pessoal", "Antigravity — Trabalho"):
             px = measure_trebuchet_bold_8pt(account_name)
             self.assertLessEqual(px, name_box_w, f"{account_name} ({px}px) excede Row1Name W={name_box_w}px")
 
-        col_w = int(METERS["Row1Col1Track"]["W"])
+        # Valor "100%•" cabe na caixa do valor e não alcança o último ponto
+        value_w = int(METERS["Row1Value"]["W"])
+        value_left = int(METERS["Row1Value"]["X"]) - value_w
         pct_px = measure_trebuchet_bold_8pt("100%•")
-        self.assertLessEqual(pct_px, col_w, f"'100%•' ({pct_px}px) excede coluna W={col_w}px")
+        self.assertLessEqual(pct_px, value_w, f"'100%•' ({pct_px}px) excede Row1Value W={value_w}px")
+        last_dot_right = int(METERS["Row1Dot2"]["X"]) + int(METERS["Row1Dot2"]["W"])
+        self.assertLessEqual(last_dot_right, value_left, "pontos invadem a caixa do valor")
+        # Rótulo mais largo (SEMANA, 7 pt bold) termina antes do primeiro ponto
+        win_px = max(measure_trebuchet(lbl, 7, True) for lbl in ("5H", "SEMANA", "MÊS"))
+        self.assertLessEqual(win_px, int(METERS["Row1Win"]["W"]))
+        self.assertLess(int(METERS["Row1Win"]["X"]) + win_px, int(METERS["Row1Dot1"]["X"]),
+                        "rótulo da janela encosta no primeiro ponto")
 
         h = Harness(snapshot([provider("codex")]))
         h.call("Initialize")
         self.assertEqual(h.option("Row1Hitbox", "W"), "290")
-        self.assertEqual(h.option("Row1Col1Text", "X"), "180")
-        self.assertEqual(h.option("Row1Col1Text", "W"), "40")
+        self.assertEqual(h.option("Row1Value", "X"), "270")
+        self.assertEqual(h.option("Row1Value", "W"), "50")
 
     def test_long_new_account_name_has_explicit_tooltip_and_no_overlap(self):
         long_name = "Empresa Corporativa Antigravity Ultra Pro"
@@ -96,7 +118,7 @@ class LayoutMargensTests(unittest.TestCase):
         p["display_name"] = long_name
         h = Harness(snapshot([p]))
         h.call("Initialize")
-        self.assertEqual(h.option("Row1Name", "W"), "100")
+        self.assertEqual(h.option("Row1Name", "W"), "125")
         self.assertEqual(h.option("Row1Name", "ToolTipText"), long_name)
 
         h.call("OnRowClick", 1)

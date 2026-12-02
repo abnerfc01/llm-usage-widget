@@ -38,21 +38,20 @@ class ModelOnlyQuotaTests(unittest.TestCase):
         h = Harness(snapshot([provider("antigravity", quotas=[q_5h, q_week])]))
         h.call("Initialize")
 
-        self.assertTrue(h.visible("Row1Col1Text"))
-        self.assertTrue(h.visible("Row1Col2Text"))
-        self.assertFalse(h.visible("Row1Col3Text"))
+        # Proposta D: a linha mostra só a janela crítica (SEMANA 40% > 5H 25%);
+        # a 5H vira ponto e o detalhe de escopo de ambas fica na dica da linha.
+        self.assertTrue(h.visible("Row1Value"))
+        self.assertEqual(h.option("Row1Win", "Text"), "SEMANA")
+        self.assertEqual(h.option("Row1Value", "Text"), "40%•")
+        self.assertTrue(h.visible("Row1Dot1"))
+        self.assertFalse(h.visible("Row1Dot2"))
 
-        self.assertEqual(h.option("Row1Col1Text", "Text"), "25%•")
-        self.assertEqual(h.option("Row1Col2Text", "Text"), "40%•")
-
-        tip1 = h.option("Row1Col1Text", "ToolTipText") or ""
-        tip2 = h.option("Row1Col2Text", "ToolTipText") or ""
+        tip_val = h.option("Row1Value", "ToolTipText") or ""
         tip_hit = h.option("Row1Hitbox", "ToolTipText") or ""
-        self.assertIn("grupo de modelos", tip1)
-        self.assertIn("Claude / GPT-4o", tip1)
-        self.assertIn("Gemini Pro", tip2)
-        self.assertIn("Claude / GPT-4o", tip_hit)
-        self.assertIn("Gemini Pro", tip_hit)
+        self.assertIn("grupo de modelos", tip_val)
+        self.assertIn("Gemini Pro", tip_val)
+        self.assertIn("5H 25% (grupo de modelos: Claude / GPT-4o)", tip_hit)
+        self.assertIn("SEMANA 40% (grupo de modelos: Gemini Pro)", tip_hit)
 
         h.call("OnRowClick", 1)
         self.assertEqual(h.option("DrawerWin1Val", "Text"), "25%")
@@ -80,8 +79,9 @@ class ModelOnlyQuotaTests(unittest.TestCase):
                 h = Harness(snapshot([provider("claude", quotas=order)]))
                 h.call("Initialize")
 
-                self.assertEqual(h.option("Row1Col1Text", "Text"), "85%•")
-                tip = h.option("Row1Col1Text", "ToolTipText") or ""
+                self.assertEqual(h.option("Row1Value", "Text"), "85%•")
+                self.assertEqual(h.option("Row1Win", "Text"), "5H")
+                tip = h.option("Row1Value", "ToolTipText") or ""
                 self.assertIn("Claude Opus", tip)
 
                 h.call("OnRowClick", 1)
@@ -107,8 +107,8 @@ class ModelOnlyQuotaTests(unittest.TestCase):
         h = Harness(snapshot([provider("claude", quotas=[q_mod_exp, q_acc])]))
         h.call("Initialize")
 
-        self.assertEqual(h.option("Row1Col1Text", "Text"), "20%")
-        self.assertEqual(h.option("Row1Col1Text", "ToolTipText") or "", "")
+        self.assertEqual(h.option("Row1Value", "Text"), "20%")
+        self.assertEqual(h.option("Row1Value", "ToolTipText") or "", "")
 
         h.call("OnRowClick", 1)
         self.assertEqual(h.option("DrawerWin1Val", "Text"), "20%")
@@ -139,7 +139,7 @@ class ModelOnlyQuotaTests(unittest.TestCase):
         h = Harness(snapshot([provider("antigravity", quotas=[q_acc_exp, q_mod])]))
         h.call("Initialize")
 
-        self.assertEqual(h.option("Row1Col1Text", "Text"), "45%•")
+        self.assertEqual(h.option("Row1Value", "Text"), "45%•")
         h.call("OnRowClick", 1)
         reset_txt = h.option("DrawerWin1Reset", "Text") or ""
         self.assertNotIn("atualizando…", reset_txt)
@@ -171,16 +171,17 @@ class ModelOnlyQuotaTests(unittest.TestCase):
         h = Harness(snapshot([p_empty, p_vals]))
         h.call("Initialize")
 
-        # Linha 1 (sem cotas): todas colunas ocultas
-        self.assertFalse(h.visible("Row1Col1Text"))
-        self.assertFalse(h.visible("Row1Col2Text"))
-        self.assertFalse(h.visible("Row1Col3Text"))
+        # Linha 1 (sem cotas): janela crítica, barra e pontos ocultos
+        for meter in ("Row1Value", "Row1Win", "Row1Track", "Row1Bar", "Row1Dot1", "Row1Dot2"):
+            self.assertFalse(h.visible(meter), meter)
 
-        # Linha 2 (null em 5h, 0 explícito em week): 5h oculta, week mostra 0%•
-        self.assertFalse(h.visible("Row2Col1Text"))
-        self.assertTrue(h.visible("Row2Col2Text"))
-        self.assertEqual(h.option("Row2Col2Text", "Text"), "0%•")
-        self.assertIn("Grupo Zero", h.option("Row2Col2Text", "ToolTipText") or "")
+        # Linha 2 (null em 5h, 0 explícito em week): null não vira janela nem ponto;
+        # SEMANA 0%• é a única janela com dado e vira a crítica
+        self.assertTrue(h.visible("Row2Value"))
+        self.assertEqual(h.option("Row2Win", "Text"), "SEMANA")
+        self.assertEqual(h.option("Row2Value", "Text"), "0%•")
+        self.assertFalse(h.visible("Row2Dot1"))
+        self.assertIn("Grupo Zero", h.option("Row2Value", "ToolTipText") or "")
 
     def test_windows_do_not_mix_5h_week_month(self):
         """Janelas 5h, week e month de modelos distintos não se misturam."""
@@ -191,9 +192,16 @@ class ModelOnlyQuotaTests(unittest.TestCase):
         h = Harness(snapshot([provider("antigravity", quotas=[q_mo, q_wk, q_5h])]))
         h.call("Initialize")
 
-        self.assertEqual(h.option("Row1Col1Text", "Text"), "15%•")
-        self.assertEqual(h.option("Row1Col2Text", "Text"), "55%•")
-        self.assertEqual(h.option("Row1Col3Text", "Text"), "75%•")
+        # Crítica = MÊS 75%; 5H e SEMANA viram pontos na ordem canônica, cada um
+        # com a cor do próprio nível; a dica lista as três sem misturar escopos.
+        self.assertEqual(h.option("Row1Win", "Text"), "MÊS")
+        self.assertEqual(h.option("Row1Value", "Text"), "75%•")
+        self.assertEqual(h.option("Row1Dot1", "SolidColor"), "92,200,140")
+        self.assertEqual(h.option("Row1Dot2", "SolidColor"), "235,170,0")
+        tip_hit = h.option("Row1Hitbox", "ToolTipText") or ""
+        self.assertIn("5H 15% (grupo de modelos: G5H)", tip_hit)
+        self.assertIn("SEMANA 55% (modelo: MWK)", tip_hit)
+        self.assertIn("MÊS 75% (modelo: MMO)", tip_hit)
 
         h.call("OnRowClick", 1)
         self.assertIn("G5H", h.option("DrawerWin1Reset", "Text") or "")
@@ -217,9 +225,10 @@ class ModelOnlyQuotaTests(unittest.TestCase):
         h = Harness(snapshot([p]))
         h.call("Initialize")
 
-        self.assertTrue(h.visible("Row1Col1Text"))
-        self.assertEqual(h.option("Row1Col1Text", "Text"), "60%•")
-        self.assertEqual(h.option("Row1Col1Text", "FontColor"), "255,255,255,150")
+        self.assertTrue(h.visible("Row1Value"))
+        self.assertEqual(h.option("Row1Value", "Text"), "60%•")
+        self.assertEqual(h.option("Row1Value", "FontColor"), "255,255,255,150")
+        self.assertEqual(h.option("Row1Bar", "SolidColor"), "255,255,255,150")
 
 
 if __name__ == "__main__":
