@@ -249,7 +249,7 @@ O widget só usa `json`. Não rode estes (mexem em credenciais/processos fora do
 | "Não foi possível abrir a configuração" / `config.json` inválido | Arquivo editado com erro. | Corrija o JSON ou apague o arquivo para voltar ao padrão (faça backup). |
 | Menu: "formato inesperado" | `agm.exe` diferente do nosso (sem o comando `json`). | Recompile com `build_agm.ps1`. |
 | Conta mostra `unsupported` (`unknown_plugin`) logo depois de atualizar o projeto | O coletor em segundo plano carregou o código antigo na memória e não conhece o plugin novo `antigravity_agm`. | Reinicie **só** o coletor do LLM Usage: encerre o processo `pythonw.exe -m collector collect-loop --config ...\LLMUsageWidget\config.json` e rode `Start-ScheduledTask -TaskName 'LLMUsageWidget-Collector'` no PowerShell. Não crie uma segunda instância. |
-| `not_found` mesmo com o `agm` logado | Erro de digitação no `agm_account` (ex.: `aphata` em vez de `ephata`). | Compare com a coluna de e-mail de `.\agm.exe list` e corrija no menu 2 → 10. |
+| `not_found` mesmo com o `agm` logado | Erro de digitação no `agm_account` (ex.: `trabaho` em vez de `trabalho`). | Compare com a coluna de e-mail de `.\agm.exe list` e corrija no menu 2 → 10. |
 
 ## 11. Segurança e privacidade
 
