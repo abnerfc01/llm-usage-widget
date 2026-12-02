@@ -38,6 +38,19 @@ def adicionar(config, identificador, nome, tipo):
     config['providers'].append({'id':identificador,'display_name':nome.strip(),'kind':tipo,'plugin':'metered_generic' if tipo=='metered' else 'collector.providers.'+identificador+':collect','enabled':False,'visible':True,'order':ordem,'collection_interval_seconds':600,'credential_ref':identificador+'_default'})
 
 
+def remover(config, identificador):
+    """Remove a conta de config['providers']. ValueError se não existir.
+
+    Obs.: builtin_default_config só vale quando config.json NÃO existe; depois de
+    salvo, o arquivo é a fonte da verdade e a conta removida não volta. O coletor
+    só emite provedores presentes na configuração, então o snapshot seguinte a
+    omite (o estado antigo dela não é reaproveitado).
+    """
+    antes = len(config['providers'])
+    config['providers'] = [p for p in config['providers'] if p['id'] != identificador]
+    if len(config['providers']) == antes: raise ValueError('Conta não encontrada')
+
+
 def listar(config):
     print('\nContas configuradas:')
     for i, p in enumerate(sorted(config['providers'], key=lambda x: x.get('order',0)), 1):
@@ -75,9 +88,11 @@ def main():
             if escolha=='2':
                 p=selecionar(config)
                 if not p: continue
-                print('\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n0. Cancelar')
+                print('\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n0. Cancelar')
                 a=input('Escolha: ').strip(); v=None
-                if a=='1': alterar(config,p['id'],enabled=not p.get('enabled',True))
+                if a=='1':
+                    ativar=not p.get('enabled',True); alterar(config,p['id'],enabled=ativar)
+                    if not ativar: print('Conta desativada: deixa de coletar e de aparecer na tela.')
                 elif a=='2': alterar(config,p['id'],visible=not p.get('visible',True))
                 elif a in ('3','4'):
                     v=int(input('Segundos (mínimo 60): ' if a=='3' else 'Ordem (número inteiro): '))
@@ -109,6 +124,11 @@ def main():
                         label=input('Nome do período (ex.: Novembro): ').strip() or periodo
                         alterar(config,p['id'],budget={'amount':format(numero,'f'),'currency':moeda,'period':{'id':periodo,'label':label},'source':'local_config'})
                         print('Referência local: o percentual aparece somente se gasto, moeda, período e escopo forem compatíveis.')
+                elif a=='8':
+                    conf=input(f"Para REMOVER a conta definitivamente, digite o identificador ({p['id']}) ou 's' (Enter cancela): ").strip()
+                    if conf not in (p['id'],'s','S'): print('Remoção cancelada.'); continue
+                    remover(config,p['id']); salvar(path,config)
+                    print('Conta removida. Ela deixa de coletar e de aparecer na tela na próxima coleta.'); continue
                 elif a=='0': continue
                 else: raise ValueError('Opção inválida.')
                 salvar(path,config); print('Configuração salva. A próxima coleta usará as alterações.')
