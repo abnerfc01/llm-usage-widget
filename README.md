@@ -14,7 +14,7 @@
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias%20externas-0-success?style=flat-square)
 ![Somente leitura](https://img.shields.io/badge/coleta-somente%20leitura-blue?style=flat-square&logo=shield&logoColor=white)
-![Testes](https://img.shields.io/badge/testes-230%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
+![Testes](https://img.shields.io/badge/testes-227%20passando-success?style=flat-square&logo=checkmarx&logoColor=white)
 [![Issues](https://img.shields.io/github/issues/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget/issues)
 [![Stars](https://img.shields.io/github/stars/abnerfc01/llm-usage-widget?style=flat-square&logo=github)](https://github.com/abnerfc01/llm-usage-widget/stargazers)
 [![Tamanho do código](https://img.shields.io/github/languages/code-size/abnerfc01/llm-usage-widget?style=flat-square)](https://github.com/abnerfc01/llm-usage-widget)
