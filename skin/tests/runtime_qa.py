@@ -472,6 +472,42 @@ class RuntimeSkinQA(unittest.TestCase):
         h.call("OnRowClick", 1)
         self.assertFalse(h.visible("DrawerTitle"))
 
+    def test_drawer_bars_keep_width_after_polls_without_value_change(self):
+        """D1: re-render da gaveta (poll de 10 s, rolagem) não pode zerar a largura das barras."""
+        models = [quota(f"m{i}", pct=10 + i * 10, scope_type="model", scope_id=f"m{i}",
+                        scope_label=f"Modelo {i}", wid="week", label="Semana", duration=604800)
+                  for i in range(6)]
+        h = Harness(snapshot([provider(quotas=[quota(pct=40), *models])]))
+        h.call("Initialize")
+        h.call("OnRowClick", 1)
+        h.update(40)  # deixa a animação das barras terminar
+        bars = ["DrawerWin1Bar", "DrawerSlot1Bar", "DrawerSlot2Bar"]
+        before = {b: int(h.option(b, "W")) for b in bars}
+        for b, w in before.items():
+            self.assertGreater(w, 0, (b, before))
+        for _ in range(2):  # dois polls consecutivos, mesmo snapshot
+            h.update(200)
+            for b in bars:
+                self.assertEqual(int(h.option(b, "W")), before[b], (b, h.option(b, "W")))
+        h.call("OnScrollDown")  # re-render sem mudança de alvo nas barras visíveis
+        h.call("OnScrollUp")
+        h.update(40)
+        for b in bars:
+            self.assertGreater(int(h.option(b, "W")), 0, b)
+
+    def test_collapsed_viewport_hides_inert_pager(self):
+        """D2: recolhido não mostra pager com texto obsoleto nem setas inertes."""
+        provs = [provider(f"p{i}", quotas=[quota(f"q{i}", pct=10)]) for i in range(8)]
+        secondary = (1080, 40, 2560, 1040)
+        h = Harness(snapshot(provs), secondary_workarea=secondary, config_x=1400, config_y=120)
+        h.call("Initialize")
+        self.assertTrue(h.visible("MeterPageText"))
+        h.move_to(config_y=1030)
+        h.call("RefreshSnapshot")
+        self.assertEqual(h.option("MeterTitle"), "USO DE IA (recolhido)")
+        for m in ("MeterPrevPage", "MeterPageText", "MeterNextPage"):
+            self.assertFalse(h.visible(m), m)
+
     def test_freshness_advances_without_new_publication(self):
         h = Harness(snapshot([provider(quotas=[quota()])]))
         h.call("Initialize")
