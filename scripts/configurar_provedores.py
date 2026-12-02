@@ -1,10 +1,10 @@
 """Assistente interativo de configuração do LLM Usage Widget."""
 from __future__ import annotations
-import json, os, re, sys, tempfile
+import hashlib, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from collector.config import builtin_default_config, default_config_path, load_config
-from collector.providers.antigravity_agm import resolve_agm_path, valid_agm_account
+from collector.providers.antigravity_agm import _minimal_env, resolve_agm_path, valid_agm_account
 
 
 def carregar(path):
@@ -146,11 +146,160 @@ def modelo_plugin(identificador):
 
 MENU_PRINCIPAL = '\n1. Listar contas\n2. Configurar conta\n3. Adicionar conta\n4. Adicionar conta Antigravity\n5. Adicionar conta Antigravity via agm\n0. Sair'
 MENU_CONTA = '\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n9. Fonte de credencial Antigravity (alvo ou arquivo)\n10. Conta/caminho do agm (Antigravity via agm)\n0. Cancelar'
-AVISO_AGM = 'Requer `agm login` feito previamente; veja docs/agm-integracao.md; risco aceito: ferramenta de terceiros.'
-AVISO_AGM = 'Requer `agm login` feito previamente; veja docs/agm-integracao.md; risco aceito: ferramenta de terceiros.'
+AVISO_AGM = 'Ferramenta de terceiros (agm), risco aceito; guia: docs/agm-integracao.md. Requer `agm login` da conta (pode ser feito aqui).'
 AVISO_ANTIGRAVITY = ('Atenção: o app Antigravity guarda uma conta logada por vez. Um token copiado para outro alvo/arquivo '
     'expira em ~1 h e o coletor não o renova; depois disso a conta mostra auth_expired até você atualizar a fonte. '
     'Veja docs/multi-conta-antigravity.md.')
+
+
+MENU_AGM = '\n1. Fazer login de uma NOVA conta agora (abre o navegador)\n2. Usar conta que já está logada no agm\n3. Digitar e-mail/alias manualmente\n0. Cancelar'
+AGM_LOGIN_TIMEOUT = 600
+AGM_JSON_TIMEOUT = 60
+BUILD_SCRIPT = Path(__file__).resolve().parent / 'build_agm.ps1'
+TXT_AGM_AUSENTE = (
+    'Não encontrei o agm.exe em: {caminho}\n'
+    'O agm é a ferramenta que guarda várias contas Antigravity. Causas prováveis:\n'
+    '  1. Ele ainda não foi compilado (rode scripts\\build_agm.ps1).\n'
+    '  2. O antivírus bloqueou ou removeu o arquivo (veja a quarentena dele).\n'
+    '  3. Ele está em outro caminho (corrija o caminho em "Conta/caminho do agm" depois).\n'
+    'Guia completo: docs/agm-integracao.md (seção "Antivírus e SmartScreen"). Este assistente nunca mexe no antivírus.')
+TXT_AGM_LOGIN_AVISO = ('O navegador vai abrir em localhost:8888; escolha a conta Google do Antigravity; '
+                       'ao terminar volte aqui.')
+TXT_AGM_LISTA_VAZIA = 'O agm não tem nenhuma conta cadastrada. Escolha a opção 1 (fazer login de uma NOVA conta).'
+
+
+def localizar_agm():
+    """Caminho padrão do agm.exe (não verifica existência)."""
+    return resolve_agm_path(None)
+
+
+def agm_sha256(caminho):
+    h = hashlib.sha256()
+    with open(caminho, 'rb') as f:
+        for bloco in iter(lambda: f.read(65536), b''):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def oferecer_build(caminho):
+    """Explica a ausência do agm e, com confirmação explícita (s/N), roda build_agm.ps1. True se agora existe."""
+    print(TXT_AGM_AUSENTE.format(caminho=caminho))
+    if input('Compilar agora com scripts/build_agm.ps1? [s/N]: ').strip().lower() not in ('s', 'sim'):
+        print('Ok, nada foi executado.'); return False
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(BUILD_SCRIPT)], shell=False, timeout=1800)
+    except KeyboardInterrupt:
+        print('\nCompilação interrompida.'); return False
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f'Não foi possível executar o build: {type(e).__name__}.'); return False
+    if r.returncode != 0:
+        print(f'O build terminou com erro (código {r.returncode}). Veja docs/agm-integracao.md, seção Solução de problemas.'); return False
+    if not Path(caminho).is_file():
+        print('O build terminou, mas o agm.exe não está lá: o antivírus pode tê-lo removido. Veja docs/agm-integracao.md, seção Antivírus.'); return False
+    return True
+
+
+def executar_login(agm_path):
+    """`agm login` interativo (herda terminal; sem captura). True se terminou com código 0."""
+    try:
+        r = subprocess.run([str(agm_path), 'login'], shell=False, timeout=AGM_LOGIN_TIMEOUT, env=_minimal_env(), cwd=tempfile.gettempdir())
+    except KeyboardInterrupt:
+        print('\nLogin interrompido por você. Nenhuma conta foi adicionada ao widget.'); return False
+    except subprocess.TimeoutExpired:
+        print('O login passou de 10 minutos e foi encerrado. Tente de novo.'); return False
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f'Não foi possível executar o agm: {type(e).__name__}.'); return False
+    if r.returncode != 0:
+        print(f'O agm login terminou com erro (código {r.returncode}). Confira a mensagem acima, se as portas 8888-8892 estão livres, e tente de novo.'); return False
+    return True
+
+
+def interpretar_agm_json(bruto):
+    """Valida o contrato `agm json` (schema 1) e devolve só email/alias/ok/error. ValueError se inválido."""
+    try: obj = json.loads(bruto.decode('utf-8-sig') if isinstance(bruto, bytes) else bruto)
+    except (ValueError, UnicodeDecodeError): raise ValueError('a saída do agm não é JSON válido')
+    if not isinstance(obj, dict) or obj.get('schema') != 1 or not isinstance(obj.get('accounts'), list):
+        raise ValueError('a saída do agm tem formato inesperado (esperado schema 1)')
+    contas = []
+    for a in obj['accounts']:
+        if not isinstance(a, dict) or not isinstance(a.get('email'), str) or not isinstance(a.get('ok'), bool):
+            raise ValueError('a saída do agm tem formato inesperado (conta inválida)')
+        alias = a['alias'] if isinstance(a.get('alias'), str) and a['alias'] else None
+        erro = a['error'] if isinstance(a.get('error'), str) else None
+        contas.append({'email': a['email'], 'alias': alias, 'ok': a['ok'], 'error': erro})
+    return contas
+
+
+def listar_contas_agm(agm_path):
+    """Roda `agm json` (somente leitura) e devolve as contas validadas. ValueError com mensagem segura."""
+    try:
+        r = subprocess.run([str(agm_path), 'json'], shell=False, capture_output=True, timeout=AGM_JSON_TIMEOUT, env=_minimal_env(), cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired: raise ValueError('o agm json demorou mais de 60 s')
+    except (OSError, subprocess.SubprocessError) as e: raise ValueError(f'não foi possível executar o agm ({type(e).__name__})')
+    if r.returncode != 0: raise ValueError(f'o agm json terminou com erro (código {r.returncode})')
+    if len(r.stdout) > 1024 * 1024: raise ValueError('a saída do agm é grande demais')
+    return interpretar_agm_json(r.stdout)
+
+
+def _seguro_para_tela(texto):
+    return ''.join(ch for ch in str(texto) if ch.isprintable())[:80]
+
+
+def conta_agm_usada(conta):
+    """Valor para agm_account: o alias se for válido, senão o e-mail."""
+    return conta['alias'] if conta['alias'] and valid_agm_account(conta['alias']) else conta['email']
+
+
+def conta_ja_configurada(config, conta):
+    cfg = {str(p.get('agm_account', '')).lower() for p in config['providers'] if p.get('plugin') == 'antigravity_agm'}
+    return bool({conta['email'].lower(), (conta['alias'] or '').lower()} & cfg)
+
+
+def escolher_conta_agm(config, contas):
+    """Mostra a lista e devolve a conta escolhida (None se vazia/cancelada)."""
+    if not contas:
+        print(TXT_AGM_LISTA_VAZIA); return None
+    print('\nContas no agm:')
+    for i, c in enumerate(contas, 1):
+        estado = 'ok' if c['ok'] else 'erro: ' + _seguro_para_tela(c['error'] or 'desconhecido')
+        marca = '  [JÁ CONFIGURADA]' if conta_ja_configurada(config, c) else ''
+        print(f"{i}. {_seguro_para_tela(c['email'])} | alias: {_seguro_para_tela(c['alias']) if c['alias'] else '(nenhum)'} | {estado}{marca}")
+    n = input('Número da conta a adicionar (Enter cancela): ').strip()
+    if not n: return None
+    if not n.isdigit() or not 1 <= int(n) <= len(contas): raise ValueError('Número inválido.')
+    c = contas[int(n) - 1]
+    if conta_ja_configurada(config, c): raise ValueError('Essa conta já está configurada como provedor.')
+    return c
+
+
+def fluxo_agm(config, path):
+    """Opção 5 do menu: fluxo guiado para adicionar conta Antigravity via agm."""
+    print(AVISO_AGM)
+    agm = localizar_agm()
+    if not agm.is_file():
+        if not oferecer_build(agm) or not agm.is_file(): return
+    try: print(f'agm.exe: {agm}\nSHA-256: {agm_sha256(agm)}\n(compare com o do guia/build; é só informativo)')
+    except OSError as e: print(f'Não consegui calcular o SHA-256 ({type(e).__name__}).')
+    print(MENU_AGM)
+    op = input('Escolha: ').strip()
+    if op in ('0', ''): return
+    if op == '3':
+        nome = input('Nome exibido (ex.: Antigravity — Trabalho): ').strip()
+        conta = input('E-mail ou alias da conta no agm: ').strip()
+        c = adicionar_antigravity_agm(config, nome, conta)
+        salvar(path, config); print(f"Conta criada: {c['id']}."); return
+    if op not in ('1', '2'): raise ValueError('Opção inválida.')
+    if op == '1':
+        print(TXT_AGM_LOGIN_AVISO)
+        if not executar_login(agm): return
+    escolhida = escolher_conta_agm(config, listar_contas_agm(agm))
+    if escolhida is None: return
+    padrao = _seguro_para_tela(escolhida['alias'] or escolhida['email'])
+    nome = input(f'Nome exibido [{padrao}]: ').strip() or padrao
+    if not nome: raise ValueError('Nome não pode ficar vazio.')
+    c = adicionar_antigravity_agm(config, nome, conta_agm_usada(escolhida))
+    salvar(path, config)
+    print(f"Conta criada: {c['id']} ({nome}). A próxima coleta já a usa.")
 
 
 def main():
@@ -225,12 +374,6 @@ def main():
                     cam=input('Caminho do agm.exe (Enter mantém; "-" volta ao padrão): ').strip()
                     definir_agm(p,agm_account=c,agm_path=None if not cam else ('' if cam=='-' else cam))
                     print('Informe apenas e-mail/alias e caminho, nunca token.')
-                elif a=='10':
-                    if p.get('plugin')!='antigravity_agm': raise ValueError('Esta opção é para contas Antigravity via agm.')
-                    c=input(f"E-mail/alias da conta no agm [{p.get('agm_account','')}] (Enter mantém): ")
-                    cam=input('Caminho do agm.exe (Enter mantém; "-" volta ao padrão): ').strip()
-                    definir_agm(p,agm_account=c,agm_path=None if not cam else ('' if cam=='-' else cam))
-                    print('Informe apenas e-mail/alias e caminho, nunca token.')
                 elif a=='0': continue
                 else: raise ValueError('Opção inválida.')
                 salvar(path,config); print('Configuração salva. A próxima coleta usará as alterações.')
@@ -250,16 +393,7 @@ def main():
                 elif f=='2': c=adicionar_antigravity(config,nome,credentials_path=input('Caminho do arquivo JSON: '))
                 else: raise ValueError('Escolha 1 ou 2.')
                 salvar(path,config); print(f"Conta criada: {c['id']}. Informe apenas alvo/caminho, nunca o token."); print(AVISO_ANTIGRAVITY)
-            elif escolha=='5':
-                print(AVISO_AGM)
-                nome=input('Nome exibido (ex.: Antigravity — Trabalho): ').strip(); conta=input('E-mail ou alias da conta no agm: ').strip(); cam=input('Caminho do agm.exe (Enter = padrão): ').strip()
-                c=adicionar_antigravity_agm(config,nome,conta,cam or None)
-                salvar(path,config); print(f"Conta criada: {c['id']}."); print(AVISO_AGM)
-            elif escolha=='5':
-                print(AVISO_AGM)
-                nome=input('Nome exibido (ex.: Antigravity — Trabalho): ').strip(); conta=input('E-mail ou alias da conta no agm: ').strip(); cam=input('Caminho do agm.exe (Enter = padrão): ').strip()
-                c=adicionar_antigravity_agm(config,nome,conta,cam or None)
-                salvar(path,config); print(f"Conta criada: {c['id']}."); print(AVISO_AGM)
+            elif escolha=='5': fluxo_agm(config,path)
             else: print('Opção inválida.')
         except (ValueError,OSError) as e: print('Não foi possível concluir:', e)
 

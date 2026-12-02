@@ -95,6 +95,9 @@ class MenuVisivelTest(unittest.TestCase):
                 [x for t in re.findall(r"\ba in \('(\d)','(\d)'\)", src) for x in t])
         for o in principal: self.assertRegex(m.MENU_PRINCIPAL, rf'(?m)^{o}\. ')
         for o in conta: self.assertRegex(m.MENU_CONTA, rf'(?m)^{o}\. ')
+        agm = set(re.findall(r"op == '(\d)'", inspect.getsource(m.fluxo_agm))) | set(re.findall(r"op not in \('(\d)', '(\d)'\)", inspect.getsource(m.fluxo_agm)) and ['1', '2'])
+        self.assertTrue(agm)
+        for o in agm | {'0'}: self.assertRegex(m.MENU_AGM, rf'(?m)^{o}\. ')
 
 
 class AntigravityAgmTest(unittest.TestCase):
@@ -131,11 +134,13 @@ class AntigravityAgmTest(unittest.TestCase):
         from scripts import configurar_provedores as m
         with tempfile.TemporaryDirectory() as d:
             cfg=Path(d)/'config.json'; buf=io.StringIO()
-            entradas=['5','Antigravity Trabalho','trab@exemplo.com','', '2','6','10','novo@exemplo.com','','0','0']
-            with mock.patch.object(m,'default_config_path',return_value=cfg), mock.patch('builtins.input',side_effect=entradas), contextlib.redirect_stdout(buf):
+            from scripts.configurar_provedores import adicionar_antigravity_agm
+            c0=carregar(cfg); adicionar_antigravity_agm(c0,'Antigravity Trabalho','trab@exemplo.com'); salvar(cfg,c0)
+            entradas=['5','','2','6','10','novo@exemplo.com','','0','0']
+            with mock.patch.object(m,'default_config_path',return_value=cfg), mock.patch.object(m,'localizar_agm',return_value=Path(d)/'sem'/'agm.exe'), mock.patch('builtins.input',side_effect=entradas), contextlib.redirect_stdout(buf):
                 rc=m.main()
             s=buf.getvalue(); self.assertEqual(rc,0)
             self.assertIn('5. Adicionar conta Antigravity via agm',s); self.assertIn('10. Conta/caminho do agm',s)
-            self.assertIn('agm login',s); self.assertIn('docs/agm-integracao.md',s); self.assertIn('antigravity_2',s)
+            self.assertIn('docs/agm-integracao.md',s); self.assertIn('Antivírus e SmartScreen',s); self.assertIn('antigravity_2',s)
             conta=next(x for x in carregar(cfg)['providers'] if x['id']=='antigravity_2')
             self.assertEqual((conta['plugin'],conta['agm_account']),('antigravity_agm','novo@exemplo.com'))

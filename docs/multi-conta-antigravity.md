@@ -47,9 +47,11 @@ A skin identifica as contas pelo `id`; nomes distintos e gavetas independentes f
 
 Após a auditoria somente leitura da ferramenta de terceiros `shyim/agm` (commit `064861a`, [auditoria-agm.md](auditoria-agm.md)), **o usuário decidiu, ciente dos riscos, usar o `agm` como fonte de cotas de várias contas Antigravity**. Riscos conhecidos (resumo): refresh tokens com escopo `cloud-platform` cifrados com chave `.mk` em texto puro ao lado; uso do client secret do próprio Antigravity e `User-Agent` falsificado (possível conflito com os termos do Google); ferramenta sem licença. Instalação, `agm login` e o comando `agm json` (compilado no projeto, somente leitura): veja [agm-integracao.md](agm-integracao.md).
 
-O coletor usa **apenas** `agm json --account <e-mail|alias>`; nunca `login`, `switch`, `import` ou `export`, nunca toca no Credential Manager `gemini:antigravity` nem no IDE. O `login`/`list` é feito manualmente pelo usuário, fora do widget.
+O coletor usa **apenas** `agm json --account <e-mail|alias>`; nunca `login`, `switch`, `import` ou `export`, nunca toca no Credential Manager `gemini:antigravity` nem no IDE. O `login` é feito por você, mas agora pode ser chamado **de dentro do menu** (opção 5 → 1), que também lista as contas do agm e cria o provedor sem digitar e-mail.
 
-Configuração (menu **5. Adicionar conta Antigravity via agm** em `scripts/configurar_provedores.py`; submenu **10** altera conta/caminho):
+**Fluxo recomendado:** `python scripts\configurar_provedores.py` → **5. Adicionar conta Antigravity via agm** → (1) login de uma nova conta ou (2) usar conta já logada → escolher na lista → nome exibido. Se o `agm.exe` não existir (ou o antivírus o removeu), o menu explica e oferece compilar. Guia completo, antivírus e solução de problemas: [agm-integracao.md](agm-integracao.md).
+
+Resultado no `config.json` (o submenu **2 → 10** altera conta/caminho depois):
 
 ```json
 {"id": "antigravity_2", "plugin": "antigravity_agm", "display_name": "Antigravity — Trabalho",
