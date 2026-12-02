@@ -10,7 +10,7 @@ O widget pode mostrar mais de uma conta Antigravity ao mesmo tempo. Cada conta �
 4. Escolha a fonte da credencial:
    - **1 = outro alvo do Windows Credential Manager** (ex.: `gemini:antigravity-trabalho`). Aceita até 128 caracteres entre letras, números, `: _ . -` e espaço.
    - **2 = arquivo JSON** com o token (caminho do arquivo).
-5. A conta é criada como `antigravity_N` (próximo número livre), ativa e visível, com ordem = última + 10. A próxima coleta já a usa.
+5. A conta é criada como `antigravity_N` (próximo número livre), ativa e visível, com ordem = última + 10. A próxima coleta já a usa. O assistente imprime um aviso sobre os limites abaixo (uma conta logada por vez; token copiado expira em ~1 h).
 
 Para trocar a fonte depois: **2. Configurar conta → 9. Fonte de credencial Antigravity** (Enter = volta ao alvo padrão `gemini:antigravity`).
 

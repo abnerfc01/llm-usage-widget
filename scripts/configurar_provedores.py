@@ -106,6 +106,13 @@ def modelo_plugin(identificador):
     return path
 
 
+MENU_PRINCIPAL = '\n1. Listar contas\n2. Configurar conta\n3. Adicionar conta\n4. Adicionar conta Antigravity\n0. Sair'
+MENU_CONTA = '\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n9. Fonte de credencial Antigravity (alvo ou arquivo)\n0. Cancelar'
+AVISO_ANTIGRAVITY = ('Atenção: o app Antigravity guarda uma conta logada por vez. Um token copiado para outro alvo/arquivo '
+    'expira em ~1 h e o coletor não o renova; depois disso a conta mostra auth_expired até você atualizar a fonte. '
+    'Veja docs/multi-conta-antigravity.md.')
+
+
 def main():
     path=default_config_path()
     try: config=carregar(path)
@@ -114,7 +121,7 @@ def main():
     print('Configuração de provedores — LLM Usage Widget')
     print(f'Arquivo: {path}')
     while True:
-        print('\n1. Listar contas\n2. Configurar conta\n3. Adicionar conta\n0. Sair')
+        print(MENU_PRINCIPAL)
         escolha=input('Escolha: ').strip()
         try:
             if escolha=='0': return 0
@@ -122,7 +129,7 @@ def main():
             if escolha=='2':
                 p=selecionar(config)
                 if not p: continue
-                print('\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n0. Cancelar')
+                print(MENU_CONTA)
                 a=input('Escolha: ').strip(); v=None
                 if a=='1':
                     ativar=not p.get('enabled',True); alterar(config,p['id'],enabled=ativar)
@@ -190,7 +197,7 @@ def main():
                 if f=='1': c=adicionar_antigravity(config,nome,wincred_target=input('Alvo do Credential Manager: '))
                 elif f=='2': c=adicionar_antigravity(config,nome,credentials_path=input('Caminho do arquivo JSON: '))
                 else: raise ValueError('Escolha 1 ou 2.')
-                salvar(path,config); print(f"Conta criada: {c['id']}. Informe apenas alvo/caminho, nunca o token.")
+                salvar(path,config); print(f"Conta criada: {c['id']}. Informe apenas alvo/caminho, nunca o token."); print(AVISO_ANTIGRAVITY)
             else: print('Opção inválida.')
         except (ValueError,OSError) as e: print('Não foi possível concluir:', e)
 

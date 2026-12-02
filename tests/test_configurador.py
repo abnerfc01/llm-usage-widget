@@ -57,3 +57,41 @@ class AntigravityMultiContaTest(unittest.TestCase):
         definir_fonte_antigravity(a,credentials_path='C:/x.json'); self.assertNotIn('wincred_target',a); self.assertEqual(a['credentials_path'],'C:/x.json')
         definir_fonte_antigravity(a); self.assertNotIn('credentials_path',a)
         with self.assertRaises(ValueError): definir_fonte_antigravity(next(p for p in c['providers'] if p['id']=='codex'),wincred_target='a')
+
+
+class MenuVisivelTest(unittest.TestCase):
+    def _rodar(self, entradas, caminho):
+        import io, contextlib
+        from unittest import mock
+        from scripts import configurar_provedores as m
+        buf = io.StringIO()
+        with mock.patch.object(m, 'default_config_path', return_value=caminho), \
+             mock.patch('builtins.input', side_effect=entradas), contextlib.redirect_stdout(buf):
+            rc = m.main()
+        return rc, buf.getvalue()
+
+    def test_adicionar_antigravity_pelo_menu(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / 'config.json'; cred = Path(d) / 'cred.json'
+            rc, saida = self._rodar(['4', 'Antigravity Trabalho', '2', str(cred), '0'], cfg)
+            self.assertEqual(rc, 0)
+            self.assertIn('4. Adicionar conta Antigravity', saida)
+            self.assertIn('antigravity_2', saida); self.assertIn('expira', saida)
+            conta = next(x for x in carregar(cfg)['providers'] if x['id'] == 'antigravity_2')
+            self.assertEqual(conta['credentials_path'], str(cred))
+
+    def test_submenu_lista_opcao_9(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / 'config.json'
+            _, saida = self._rodar(['2', '1', '0', '0'], cfg)
+            self.assertIn('9. Fonte de credencial Antigravity', saida)
+
+    def test_toda_opcao_tratada_no_main_aparece_no_menu(self):
+        import re, inspect
+        from scripts import configurar_provedores as m
+        src = inspect.getsource(m.main)
+        principal = set(re.findall(r"escolha=='(\d)'", src))
+        conta = set(re.findall(r"\ba=='(\d)'", src)) | set(re.findall(r"\ba in \('(\d)','(\d)'\)", src) and
+                [x for t in re.findall(r"\ba in \('(\d)','(\d)'\)", src) for x in t])
+        for o in principal: self.assertRegex(m.MENU_PRINCIPAL, rf'(?m)^{o}\. ')
+        for o in conta: self.assertRegex(m.MENU_CONTA, rf'(?m)^{o}\. ')
