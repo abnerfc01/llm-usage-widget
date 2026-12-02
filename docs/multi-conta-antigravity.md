@@ -42,3 +42,14 @@ Prioridade da fonte: `credentials_path` > `wincred_target` > alvo padrão. Um `w
 ## Skin
 
 A skin identifica as contas pelo `id`; nomes distintos e gavetas independentes funcionam sem alteração. Contas extras usam o ícone `default.png`, pois só existe `Icons\antigravity.png` (sugestão de design: reutilizar o ícone do Antigravity para ids `antigravity_N`).
+
+## Alternativas avaliadas para a segunda conta (dezembro/2026)
+
+Foi feita uma auditoria somente leitura da ferramenta de terceiros `shyim/agm` (commit `064861a`), descrita em [auditoria-agm.md](auditoria-agm.md). Decisão do projeto: **não integrar o `agm` ao coletor e não recomendar sua instalação**, porque:
+
+- guarda refresh tokens com escopo `cloud-platform` cifrados com uma chave `.mk` em texto puro ao lado deles;
+- usa o client secret do próprio Antigravity e falsifica o `User-Agent`, o que pode contrariar os termos do Google;
+- o comando `switch` encerra o IDE à força e sobrescreve a credencial `gemini:antigravity`;
+- não tem licença, não tem saída JSON e seu formato de cota não corresponde ao contrato do coletor.
+
+Para ver várias contas Antigravity lado a lado **dentro da IDE**, a extensão Antigravity Cockpit é uma alternativa de uso comum, mas não alimenta o widget. O coletor continua somente leitura e sem renovar tokens.
