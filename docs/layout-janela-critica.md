@@ -37,7 +37,12 @@ gaveta (ela exige `disponível ≥ altura compacta + 76`), então a gaveta sempr
   dado (null não conta). Empate → janela mais longa (MÊS > SEMANA > 5H). Uma janela
   já expirada ("…", aguardando novo snapshot) só é escolhida se nenhuma outra estiver
   ativa.
-- **Pontos**: as demais janelas com dado, em ordem canônica 5H → SEMANA → MÊS, na cor
+- **Cota genérica** (`window.id = "quota"` sem `duration_seconds`, ex.: Antigravity via
+  agm): disputa a janela crítica por uso com as demais, rótulo `COTA`. Empate com janela
+  real → a real vence; entre genéricas → a primeira do snapshot. Ver
+  `docs/janela-generica.md`.
+- **Pontos**: as demais janelas com dado, em ordem canônica 5H → SEMANA → MÊS e depois
+  as cotas genéricas por uso decrescente (no máximo 2 pontos), na cor
   do nível de cada uma (esmaecidos se a conta está defasada/com erro ou a janela expirou).
 - **"•" de modelo** segue no valor da janela crítica; a dica do valor mostra o escopo.
 - **Dica da linha (hitbox)**: `Nome — 5H 85% (grupo de modelos: X) · SEMANA 100% · MÊS …`.
