@@ -43,13 +43,29 @@ Prioridade da fonte: `credentials_path` > `wincred_target` > alvo padrão. Um `w
 
 A skin identifica as contas pelo `id`; nomes distintos e gavetas independentes funcionam sem alteração. Contas extras usam o ícone `default.png`, pois só existe `Icons\antigravity.png` (sugestão de design: reutilizar o ícone do Antigravity para ids `antigravity_N`).
 
-## Alternativas avaliadas para a segunda conta (dezembro/2026)
+## Caminho via `agm` (decisão do usuário, risco aceito)
 
-Foi feita uma auditoria somente leitura da ferramenta de terceiros `shyim/agm` (commit `064861a`), descrita em [auditoria-agm.md](auditoria-agm.md). Decisão do projeto: **não integrar o `agm` ao coletor e não recomendar sua instalação**, porque:
+Após a auditoria somente leitura da ferramenta de terceiros `shyim/agm` (commit `064861a`, [auditoria-agm.md](auditoria-agm.md)), **o usuário decidiu, ciente dos riscos, usar o `agm` como fonte de cotas de várias contas Antigravity**. Riscos conhecidos (resumo): refresh tokens com escopo `cloud-platform` cifrados com chave `.mk` em texto puro ao lado; uso do client secret do próprio Antigravity e `User-Agent` falsificado (possível conflito com os termos do Google); ferramenta sem licença. Instalação, `agm login` e o comando `agm json` (compilado no projeto, somente leitura): veja [agm-integracao.md](agm-integracao.md).
 
-- guarda refresh tokens com escopo `cloud-platform` cifrados com uma chave `.mk` em texto puro ao lado deles;
-- usa o client secret do próprio Antigravity e falsifica o `User-Agent`, o que pode contrariar os termos do Google;
-- o comando `switch` encerra o IDE à força e sobrescreve a credencial `gemini:antigravity`;
-- não tem licença, não tem saída JSON e seu formato de cota não corresponde ao contrato do coletor.
+O coletor usa **apenas** `agm json --account <e-mail|alias>`; nunca `login`, `switch`, `import` ou `export`, nunca toca no Credential Manager `gemini:antigravity` nem no IDE. O `login`/`list` é feito manualmente pelo usuário, fora do widget.
+
+Configuração (menu **5. Adicionar conta Antigravity via agm** em `scripts/configurar_provedores.py`; submenu **10** altera conta/caminho):
+
+```json
+{"id": "antigravity_2", "plugin": "antigravity_agm", "display_name": "Antigravity — Trabalho",
+ "kind": "quota", "agm_account": "trabalho@exemplo.com", "agm_path": "%LOCALAPPDATA%\\LLMUsageWidget\\agm\\bin\\agm.exe",
+ "timeout_seconds": 30}
+```
+
+- `agm_path` é opcional (padrão `%LOCALAPPDATA%\LLMUsageWidget\agm\bin\agm.exe`); deve ser absoluto, existir e se chamar `agm`/`agm.exe`.
+- `agm_account` só aceita `[A-Za-z0-9@._+-]{1,254}` e nunca começa com `-` (sem injeção de flag; execução com `shell=False`, ambiente mínimo, diretório neutro, tempo limite de 25 s — por isso o menu grava `timeout_seconds: 30`, pois o limite padrão do coletor é ≤ 20 s).
+- Cada conta é um provedor (`antigravity_2`, `antigravity_3`…), com chamada própria; falha de uma não afeta as outras. A assinatura de origem (hash) inclui id, `agm_account` e `agm_path`.
+- Erros viram códigos seguros: executável/conta ausentes ou `not_found` → `missing_credential`; `auth_expired`, `network`, `timeout`, `provider_unavailable` repassados; saída inválida ou schema ≠ 1 → `invalid_response`. stdout/stderr brutos nunca são registrados.
+
+**Mapeamento de cotas.** O `agm json` informa por modelo apenas `used_percent` e `reset_at` (sem duração de janela). Modelos com o **mesmo `used_percent` e o mesmo `reset_at`** viram um escopo `model_group` (rótulo "<primeiro modelo> +N"), como as cotas por grupo do Antigravity direto; os demais viram escopo `model`. A janela é a genérica `quota`/"Cota" (sem `duration_seconds`), o mesmo tratamento de buckets sem janela explícita no coletor direto: o widget **não infere** 5h/semana a partir do `reset_at`, então esses modelos aparecem na gaveta, não no resumo compacto de 5h/semana. Ids: `<menor-id-do-grupo>_quota`, estáveis enquanto o agrupamento não mudar.
+
+## Alternativas avaliadas anteriormente (dezembro/2026)
+
+A auditoria ([auditoria-agm.md](auditoria-agm.md)) havia recomendado **não** integrar o `agm`; essa recomendação foi superada pela decisão do usuário acima (risco aceito, uso restrito a `login`/`list`/`json`). O `switch`, que encerra o IDE à força e sobrescreve `gemini:antigravity`, continua proibido para o widget.
 
 Para ver várias contas Antigravity lado a lado **dentro da IDE**, a extensão Antigravity Cockpit é uma alternativa de uso comum, mas não alimenta o widget. O coletor continua somente leitura e sem renovar tokens.

@@ -4,6 +4,7 @@ import json, os, re, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from collector.config import builtin_default_config, default_config_path, load_config
+from collector.providers.antigravity_agm import resolve_agm_path, valid_agm_account
 
 
 def carregar(path):
@@ -85,6 +86,43 @@ def definir_fonte_antigravity(conta, wincred_target=None, credentials_path=None)
     if caminho: conta['credentials_path'] = caminho
 
 
+def adicionar_antigravity_agm(config, nome, conta, agm_path=None):
+    """Adiciona conta Antigravity lida via `agm json` (id antigravity_N). Guarda só e-mail/alias e caminho, nunca token."""
+    nome = (nome or '').strip()
+    conta = (conta or '').strip()
+    if not nome: raise ValueError('Nome não pode ficar vazio.')
+    if not valid_agm_account(conta): raise ValueError('Conta inválida: use e-mail/alias com letras, números, @ . _ + - (até 254), sem começar com "-".')
+    caminho = _validar_agm_path(agm_path)
+    usados = {p['id'] for p in config['providers']}
+    n = 2
+    while f'antigravity_{n}' in usados: n += 1
+    ordem = max((int(p.get('order', 0)) for p in config['providers']), default=0) + 10
+    c = {'id': f'antigravity_{n}', 'plugin': 'antigravity_agm', 'display_name': nome, 'kind': 'quota', 'enabled': True, 'visible': True, 'order': ordem, 'collection_interval_seconds': 600, 'timeout_seconds': 30, 'agm_account': conta}
+    if caminho: c['agm_path'] = caminho
+    config['providers'].append(c)
+    return c
+
+
+def _validar_agm_path(agm_path):
+    caminho = (agm_path or '').strip() or None
+    if caminho:
+        try: resolve_agm_path(caminho)
+        except ValueError as e: raise ValueError(f'Caminho do agm inválido: {e}.')
+    return caminho
+
+
+def definir_agm(conta, agm_account=None, agm_path=None):
+    """Altera conta/caminho de uma conta agm. Vazio = mantém (conta) / volta ao padrão (caminho: use agm_path='' )."""
+    if conta.get('plugin') != 'antigravity_agm': raise ValueError('Esta opção é para contas Antigravity via agm.')
+    if agm_account is not None and agm_account.strip():
+        if not valid_agm_account(agm_account.strip()): raise ValueError('Conta inválida: use e-mail/alias com letras, números, @ . _ + - (até 254), sem começar com "-".')
+        conta['agm_account'] = agm_account.strip()
+    if agm_path is not None:
+        caminho = _validar_agm_path(agm_path)
+        if caminho: conta['agm_path'] = caminho
+        else: conta.pop('agm_path', None)
+
+
 def listar(config):
     print('\nContas configuradas:')
     for i, p in enumerate(sorted(config['providers'], key=lambda x: x.get('order',0)), 1):
@@ -106,8 +144,10 @@ def modelo_plugin(identificador):
     return path
 
 
-MENU_PRINCIPAL = '\n1. Listar contas\n2. Configurar conta\n3. Adicionar conta\n4. Adicionar conta Antigravity\n0. Sair'
-MENU_CONTA = '\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n9. Fonte de credencial Antigravity (alvo ou arquivo)\n0. Cancelar'
+MENU_PRINCIPAL = '\n1. Listar contas\n2. Configurar conta\n3. Adicionar conta\n4. Adicionar conta Antigravity\n5. Adicionar conta Antigravity via agm\n0. Sair'
+MENU_CONTA = '\n1. Ativar/desativar\n2. Mostrar/ocultar\n3. Intervalo de coleta\n4. Ordem\n5. Nome exibido\n6. Caminho de credencial Claude\n7. Orçamento local (API)\n8. Remover conta\n9. Fonte de credencial Antigravity (alvo ou arquivo)\n10. Conta/caminho do agm (Antigravity via agm)\n0. Cancelar'
+AVISO_AGM = 'Requer `agm login` feito previamente; veja docs/agm-integracao.md; risco aceito: ferramenta de terceiros.'
+AVISO_AGM = 'Requer `agm login` feito previamente; veja docs/agm-integracao.md; risco aceito: ferramenta de terceiros.'
 AVISO_ANTIGRAVITY = ('Atenção: o app Antigravity guarda uma conta logada por vez. Um token copiado para outro alvo/arquivo '
     'expira em ~1 h e o coletor não o renova; depois disso a conta mostra auth_expired até você atualizar a fonte. '
     'Veja docs/multi-conta-antigravity.md.')
@@ -179,6 +219,18 @@ def main():
                     elif f=='': definir_fonte_antigravity(p)
                     else: raise ValueError('Opção inválida.')
                     print('Informe apenas alvo ou caminho, nunca o token.')
+                elif a=='10':
+                    if p.get('plugin')!='antigravity_agm': raise ValueError('Esta opção é para contas Antigravity via agm.')
+                    c=input(f"E-mail/alias da conta no agm [{p.get('agm_account','')}] (Enter mantém): ")
+                    cam=input('Caminho do agm.exe (Enter mantém; "-" volta ao padrão): ').strip()
+                    definir_agm(p,agm_account=c,agm_path=None if not cam else ('' if cam=='-' else cam))
+                    print('Informe apenas e-mail/alias e caminho, nunca token.')
+                elif a=='10':
+                    if p.get('plugin')!='antigravity_agm': raise ValueError('Esta opção é para contas Antigravity via agm.')
+                    c=input(f"E-mail/alias da conta no agm [{p.get('agm_account','')}] (Enter mantém): ")
+                    cam=input('Caminho do agm.exe (Enter mantém; "-" volta ao padrão): ').strip()
+                    definir_agm(p,agm_account=c,agm_path=None if not cam else ('' if cam=='-' else cam))
+                    print('Informe apenas e-mail/alias e caminho, nunca token.')
                 elif a=='0': continue
                 else: raise ValueError('Opção inválida.')
                 salvar(path,config); print('Configuração salva. A próxima coleta usará as alterações.')
@@ -198,6 +250,16 @@ def main():
                 elif f=='2': c=adicionar_antigravity(config,nome,credentials_path=input('Caminho do arquivo JSON: '))
                 else: raise ValueError('Escolha 1 ou 2.')
                 salvar(path,config); print(f"Conta criada: {c['id']}. Informe apenas alvo/caminho, nunca o token."); print(AVISO_ANTIGRAVITY)
+            elif escolha=='5':
+                print(AVISO_AGM)
+                nome=input('Nome exibido (ex.: Antigravity — Trabalho): ').strip(); conta=input('E-mail ou alias da conta no agm: ').strip(); cam=input('Caminho do agm.exe (Enter = padrão): ').strip()
+                c=adicionar_antigravity_agm(config,nome,conta,cam or None)
+                salvar(path,config); print(f"Conta criada: {c['id']}."); print(AVISO_AGM)
+            elif escolha=='5':
+                print(AVISO_AGM)
+                nome=input('Nome exibido (ex.: Antigravity — Trabalho): ').strip(); conta=input('E-mail ou alias da conta no agm: ').strip(); cam=input('Caminho do agm.exe (Enter = padrão): ').strip()
+                c=adicionar_antigravity_agm(config,nome,conta,cam or None)
+                salvar(path,config); print(f"Conta criada: {c['id']}."); print(AVISO_AGM)
             else: print('Opção inválida.')
         except (ValueError,OSError) as e: print('Não foi possível concluir:', e)
 
