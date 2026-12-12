@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..config import default_data_dir
 from ..contract import parse_iso_strict, safe_error, to_iso
+from ..proc_util import hidden_run_kwargs
 
 AGM_TIMEOUT_SECONDS = 25
 MAX_STDOUT_BYTES = 1024 * 1024
@@ -88,6 +89,7 @@ def _run_agm(exe: Path, account: str, timeout: float) -> Tuple[Optional[bytes], 
             env=_minimal_env(),
             cwd=tempfile.gettempdir(),
             stdin=subprocess.DEVNULL,
+            **hidden_run_kwargs(),
         )
     except subprocess.TimeoutExpired:
         return None, "timeout"

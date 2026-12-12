@@ -251,6 +251,18 @@ O widget só usa `json`. Não rode estes (mexem em credenciais/processos fora do
 | Conta mostra `unsupported` (`unknown_plugin`) logo depois de atualizar o projeto | O coletor em segundo plano carregou o código antigo na memória e não conhece o plugin novo `antigravity_agm`. | Reinicie **só** o coletor do LLM Usage: encerre o processo `pythonw.exe -m collector collect-loop --config ...\LLMUsageWidget\config.json` e rode `Start-ScheduledTask -TaskName 'LLMUsageWidget-Collector'` no PowerShell. Não crie uma segunda instância. |
 | `not_found` mesmo com o `agm` logado | Erro de digitação no `agm_account` (ex.: `trabaho` em vez de `trabalho`). | Compare com a coluna de e-mail de `.\agm.exe list` e corrija no menu 2 → 9. |
 
+### Janela de terminal piscando a cada ciclo
+
+- **Causa:** o `agm.exe` é um programa de console. Cada `agm json --account ...` feito pelo coletor em segundo plano (`pythonw.exe -m collector collect-loop`) criava um `conhost.exe` e, com ele, uma janela de terminal visível por alguns segundos (2 contas = 2 janelas), roubando o foco e atrapalhando a digitação.
+- **Correção:** todo subprocesso do coletor (`agm json`, `orca account list`) passa a usar `CREATE_NO_WINDOW` e `STARTUPINFO` com `SW_HIDE` (`collector/proc_util.py::hidden_run_kwargs()`; vazio fora do Windows). As chamadas interativas do menu (`agm login`, build) continuam visíveis de propósito. Os processos-filho do runner (`multiprocessing` com `spawn`) já herdam o `pythonw.exe` e não abrem janela — não precisam de mudança.
+- **Como verificar:** reinicie o coletor (veja a linha `unknown_plugin` acima), deixe passar um ciclo e observe a tela: nenhuma janela deve aparecer. Para conferir por script, liste janelas visíveis de classe `ConsoleWindowClass`/`PseudoConsoleWindow` durante um ciclo; deve haver zero. (`CREATE_NO_WINDOW` ainda cria um `conhost.exe` oculto, então contar processos `conhost.exe` não serve como teste.)
+
+### `auth_expired` persistente
+
+Faça `agm login` de novo (menu 4 → 1) e **reinicie o coletor**. Se voltar a expirar em ~7 dias, registre o caso: pode ser limite do token do Google para o app.
+
+**Retentativa por tipo de erro.** Erros que só o usuário resolve (`auth_expired`, `missing_credential`, `unsupported`) são retentados após **30 min** na 1ª falha, dobrando a cada falha consecutiva (30 min → 1 h → 2 h → 4 h) até o teto de **6 h**; assim o coletor não martela o Google com token inválido. Erros transitórios (`network`, `timeout`, `provider_unavailable`, `invalid_response`) mantêm a retentativa curta (`min(intervalo, max(120 s, intervalo/3))`, ~200 s no padrão). Sucesso zera o contador (`consecutive_failures`, campo opcional por provedor no snapshot, ignorado pela skin). O backoff longo **não prende** correções: ao reiniciar o coletor (1º ciclo do `collect-loop`, ou `collect-once` manual) a primeira tentativa de cada provedor com erro de ação-do-usuário é imediata, e mudar a configuração do provedor (`origin_signature`: conta, caminho do agm, credencial) também descarta o backoff.
+
 ## 11. Segurança e privacidade
 
 - **Onde ficam os dados:** `%USERPROFILE%\.antigravity-agent\` — `cloud_accounts.db` (contas e tokens, cifrados), **`.mk` (chave em texto simples)** e os aliases.

@@ -62,7 +62,7 @@ A interação (prévia no hover com atrasos, clique para fixar, gaveta) é respo
 - **OpenCode Go**: consulta de cotas independente do Orca usando a credencial local da ferramenta. Se aparecer `missing_credential` ou `auth_expired`, confira o login no OpenCode.
 - **Cursor**: sem fonte independente verificada nesta fase → `unsupported` ou `missing_credential`.
 - **Disabled**: `enabled=false` não gera alerta (`error=null`, `state=disabled`, `last_attempt_result=never`); a skin pode omitir ou mostrar como desativado.
-- Falhas são isoladas por provedor; um provedor com erro não apaga o último sucesso dos demais nem o seu próprio último dado válido. Agendamento por provedor (`next_attempt_at`), com backoff em erro e sem forjar `last_attempt_at` em tentativas puladas/disabled. Providers são executados com timeout isolado (processo terminado em estouro).
+- Falhas são isoladas por provedor; um provedor com erro não apaga o último sucesso dos demais nem o seu próprio último dado válido. Agendamento por provedor (`next_attempt_at`), com backoff em erro (transitório: curto, ~200 s; `auth_expired`/`missing_credential`/`unsupported`: 30 min dobrando até 6 h, contador opcional `consecutive_failures`; reinício do coletor ou mudança de `origin_signature` tenta de imediato) e sem forjar `last_attempt_at` em tentativas puladas/disabled. Providers são executados com timeout isolado (processo terminado em estouro).
 - **Validação de payload**: o coletor aplica allowlist estrita em `data` e valida tipos; chaves desconhecidas (ex. tokens brutos) são descartadas e o provedor é marcado como `invalid_response`, sem afetar os demais.
 
 ## Refazer logins / credenciais

@@ -121,3 +121,7 @@ def codex_3600_provider(cfg, prev):
             ]
         },
     }
+
+
+def auth_expired_provider(cfg, prev):
+    return {"ok": False, "error": {"code": "auth_expired", "message_key": "auth_expired"}, "data": None}

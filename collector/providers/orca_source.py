@@ -6,6 +6,8 @@ import subprocess
 import time
 from typing import Any, Dict, Optional, Tuple
 
+from ..proc_util import hidden_run_kwargs
+
 _CACHE: Dict[str, Any] = {"ts": 0.0, "value": None, "err": None}
 _TTL_SECONDS = 30.0
 
@@ -22,6 +24,7 @@ def _fetch_uncached() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
             text=True,
             timeout=25,
             check=False,
+            **hidden_run_kwargs(),
         )
         if p.returncode != 0:
             return None, "provider_unavailable"

@@ -59,7 +59,7 @@ def main() -> int:
         return 0 if snap is not None else 1
     if args.cmd == "collect-once":
         try:
-            snap = collect_once(getattr(args, "config", None), getattr(args, "snapshot", None))
+            snap = collect_once(getattr(args, "config", None), getattr(args, "snapshot", None), first_cycle=True)
         except Exception as e:
             print(json.dumps({"ok": False, "error": "write_failed", "message": "snapshot not published"}, ensure_ascii=False))
             return 1
@@ -67,13 +67,15 @@ def main() -> int:
         return 0
     if args.cmd == "collect-loop":
         interval = max(30, int(args.interval))
+        first = True  # 1º ciclo após iniciar: ignora backoff longo de erro de ação-do-usuário
         try:
             while True:
                 try:
-                    collect_once(getattr(args, "config", None), getattr(args, "snapshot", None))
+                    collect_once(getattr(args, "config", None), getattr(args, "snapshot", None), first_cycle=first)
                 except Exception:
                     # preserve previous published snapshot; keep loop alive
                     pass
+                first = False
                 time.sleep(interval)
         except KeyboardInterrupt:
             return 0
