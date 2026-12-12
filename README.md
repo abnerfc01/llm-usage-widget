@@ -50,6 +50,7 @@ Cada linha mostra a **janela mais crítica** da conta (5H, SEMANA ou MÊS), com 
 | 🎛️ **Configuração por menu** | Ative, desative, oculte, reordene, renomeie, adicione e **remova** contas sem editar JSON. |
 | 🔒 **Somente leitura** | Nunca renova tokens, nunca gera uso pago e nunca grava segredos no disco ou no repositório. |
 | 🛡️ **Isolamento por provedor** | Cada coleta roda em processo separado com timeout; a falha de um serviço não derruba os outros. |
+| 🪟 **Sem janelas piscando** | O coletor roda em segundo plano (`pythonw`) e os subprocessos usam console oculto; erros que dependem de você são retentados em intervalos crescentes (30 min a 6 h). |
 | ⏱️ **Frescor confiável** | A skin recalcula o envelhecimento dos dados pelo relógio local e avisa quando estão defasados. |
 | 💸 **APIs monetárias** | Gasto com moeda, período e orçamento de referência local para serviços cobrados por uso. |
 

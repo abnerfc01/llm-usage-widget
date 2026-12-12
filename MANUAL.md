@@ -89,7 +89,7 @@ O retorno do plugin deve conter apenas chaves permitidas em `data` (`quotas`/`mo
 - Skin: C:\Users\Abner\OneDrive\Documentos\Rainmeter\Skins\LLMUsage\LLMUsage.ini.
 - Coletor: D:\code\llm-usage-widget. Preserve a pasta enquanto a tarefa apontar para ela.
 - Dados/configuração: %LOCALAPPDATA%\LLMUsageWidget\snapshot.json e config.json, fora do OneDrive.
-- Tarefa Windows: LLMUsageWidget-Collector. Inicia no login do usuário com pythonw.exe em segundo plano, sem janela ou Orca. Verifica o ciclo a cada 60 segundos; os provedores respeitam o prazo individual, padrão 600 segundos.
+- Tarefa Windows: LLMUsageWidget-Collector. Inicia no login do usuário com pythonw.exe em segundo plano, sem janela ou Orca. Verifica o ciclo a cada 60 segundos; os provedores respeitam o prazo individual, padrão 600 segundos. Subprocessos do coletor (`agm json`, `orca account list`) rodam com console oculto (`collector/proc_util.py`), então nenhuma janela de terminal pisca. Erros que exigem ação sua (`auth_expired`, `missing_credential`, `unsupported`) são retentados a cada 30 min, dobrando até 6 h; ao reiniciar o coletor ou mudar a configuração a primeira tentativa é imediata. Para reautenticar contas Antigravity, use o menu (opção 4) e reinicie o coletor.
 - Posição inicial da skin: X=3220, Y=420, acima do relógio existente. Pode ser arrastada. LLMUsage-Validation permanece desativada.
 - As skins illustro existentes foram preservadas.
 
